@@ -51,6 +51,7 @@ export function leerProduccion(wb: ExcelJS.Workbook): ResultadoLectura {
     const enc = filas[h];
     const col = {
       agente: indiceEncabezado(enc, /^AGENTE$/),
+      clave: indiceEncabezado(enc, /^CLAVE$/),
       grupo: indiceEncabezado(enc, /^GRUPO$/),
       subgrupo: indiceEncabezado(enc, /^SUBGRUPO$/),
       emitida: indiceEncabezado(enc, /^PRIMA EMITIDA$/),
@@ -60,7 +61,11 @@ export function leerProduccion(wb: ExcelJS.Workbook): ResultadoLectura {
     const res: FilaImportada[] = [];
     for (const f of filas.slice(h + 1)) {
       const texto = String(f[col.agente] ?? "").trim();
-      const m = texto.match(/^([A-Za-z0-9]+)\s*-\s*(.+)$/);
+      // Formato anterior: "30413 - NOMBRE"; formato nuevo: columnas CLAVE y AGENTE separadas.
+      const m =
+        col.clave >= 0 && texto
+          ? [texto, String(f[col.clave] ?? "").trim(), texto]
+          : texto.match(/^([A-Za-z0-9]+)\s*-\s*(.+)$/);
       if (!m || /^0+$/.test(m[1]) || /TODOS LOS INTERMEDIARIOS/i.test(texto)) continue;
       const subgrupo = String(f[col.subgrupo] ?? "").trim();
       if (!subgrupo) continue;
