@@ -64,6 +64,8 @@ export default function QuoteResults({
   const [paquetesPdf, setPaquetesPdf] = useState<Paquete[]>(
     COLUMNAS.map((c) => c.paquete),
   );
+  // Aseguradoras que el agente quitó del PDF (las nuevas entran marcadas).
+  const [excluidasPdf, setExcluidasPdf] = useState<string[]>([]);
 
   const porCelda = new Map<string, CotizacionResultado>();
   for (const r of resultados)
@@ -93,6 +95,15 @@ export default function QuoteResults({
   const paquetesElegidosPdf = columnasConPrima
     .map((c) => c.paquete)
     .filter((p) => paquetesPdf.includes(p));
+  const aseguradorasConPrima = filas.filter((a) =>
+    exitosas.some((r) => r.aseguradoraId === a.id),
+  );
+  const resultadosPdf = resultados.filter(
+    (r) => !excluidasPdf.includes(r.aseguradoraId),
+  );
+  const sinAseguradorasPdf = !resultadosPdf.some(
+    (r) => r.status === "success" && paquetesElegidosPdf.includes(r.paquete),
+  );
   const seleccionado = detalle
     ? celda(detalle.aseguradoraId, detalle.paquete)
     : undefined;
@@ -133,16 +144,41 @@ export default function QuoteResults({
                 </label>
               ))}
             </fieldset>
+            <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
+              <legend className="sr-only">Aseguradoras en el PDF</legend>
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Aseguradoras:
+              </span>
+              {aseguradorasConPrima.map((a) => (
+                <label key={a.id} className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                    checked={!excluidasPdf.includes(a.id)}
+                    onChange={(e) =>
+                      setExcluidasPdf((actual) =>
+                        e.target.checked
+                          ? actual.filter((id) => id !== a.id)
+                          : [...actual, a.id],
+                      )
+                    }
+                  />
+                  {a.nombre}
+                </label>
+              ))}
+            </fieldset>
             <button
               type="button"
-              disabled={paquetesElegidosPdf.length === 0}
+              disabled={paquetesElegidosPdf.length === 0 || sinAseguradorasPdf}
               title={
                 paquetesElegidosPdf.length === 0
                   ? "Elige al menos una cobertura para el PDF."
-                  : undefined
+                  : sinAseguradorasPdf
+                    ? "Elige al menos una aseguradora con prima para el PDF."
+                    : undefined
               }
               onClick={() =>
-                void generarPdfCotizacion(request, resultados, paquetesElegidosPdf)
+                void generarPdfCotizacion(request, resultadosPdf, paquetesElegidosPdf)
               }
               className="inline-flex items-center gap-2 rounded-xl border border-sky-600 bg-white px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
