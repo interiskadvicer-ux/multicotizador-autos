@@ -333,9 +333,14 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
 
   // Guarda los datos capturados y emite en la aseguradora sin pasar por Cotizaciones.
   async function emitirDirecto() {
-    if (!emisionDirecta) return;
+    if (!emisionDirecta || emitiendo) return;
+    if (vigenciaInicio < new Date().toLocaleDateString("en-CA")) {
+      setError("Para emitir en la aseguradora, el inicio de vigencia no puede ser anterior a hoy.");
+      return;
+    }
+    setEmitiendo(true);
     const cotId = await guardar("GUARDADA");
-    if (!cotId) return;
+    if (!cotId) return setEmitiendo(false);
     setAviso(null);
     const url = `/api/cotizaciones/${cotId}/${emisionDirecta.ruta}`;
     const previa = await fetch(url)
@@ -343,11 +348,11 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
       .catch(() => null);
     if (previa?.ambiente !== "produccion" && previa?.ambiente !== "pruebas") {
       setError(`No se pudo verificar el ambiente de emisión de ${emisionDirecta.nombre}. Intenta de nuevo.`);
-      return;
+      return setEmitiendo(false);
     }
     if (previa.faltantes?.length) {
       setError(`Faltan datos para emitir en ${emisionDirecta.nombre}: ${previa.faltantes.join(", ")}.`);
-      return;
+      return setEmitiendo(false);
     }
     const ambiente = previa.ambiente === "produccion" ? "póliza real" : "ambiente de pruebas";
     if (
@@ -355,8 +360,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
         `¿Emitir la cotización #${cotId} en ${emisionDirecta.nombre} (${ambiente}) con inicio de vigencia ${vigenciaInicio}?${emisionDirecta.espera}`,
       )
     )
-      return;
-    setEmitiendo(true);
+      return setEmitiendo(false);
     setError(null);
     try {
       const res = await fetch(url, {
@@ -383,16 +387,16 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
   // Registra una póliza que se emitió en el portal de la aseguradora.
   async function registrarEmitida() {
     const poliza = numeroPoliza.trim();
-    if (!esAdmin || !poliza || !elegido) return;
+    if (!esAdmin || !poliza || !elegido || emitiendo) return;
     if (
       !window.confirm(
         `¿Registrar la póliza ${poliza} de ${elegido.aseguradora} con inicio de vigencia ${vigenciaInicio}?`,
       )
     )
       return;
-    const cotId = await guardar("GUARDADA");
-    if (!cotId) return;
     setEmitiendo(true);
+    const cotId = await guardar("GUARDADA");
+    if (!cotId) return setEmitiendo(false);
     setError(null);
     setAviso(null);
     try {
@@ -822,7 +826,6 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                     <input
                       type="date"
                       required
-                      min={new Date().toLocaleDateString("en-CA")}
                       value={vigenciaInicio}
                       onChange={(e) => setVigenciaInicio(e.target.value)}
                       className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
