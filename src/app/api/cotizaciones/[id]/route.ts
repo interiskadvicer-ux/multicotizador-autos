@@ -4,6 +4,7 @@ import {
   ESTADOS_COTIZACION,
   actualizarCotizacion,
   cambiarEstadoCotizacion,
+  emisionEnCurso,
   emitirCotizacion,
   obtenerCotizacion,
   type EstadoCotizacion,
@@ -38,6 +39,12 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   const r = await cargar(params.id);
   if (r.error) return r.error;
   const { sesion, cot } = r;
+  if (emisionEnCurso(cot.id)) {
+    return NextResponse.json(
+      { error: "La cotización se está emitiendo con la aseguradora. Espera a que termine." },
+      { status: 409 },
+    );
+  }
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
 
   if (body?.soloEstado) {

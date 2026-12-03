@@ -291,6 +291,10 @@ function sumarUnAnio(iso: string): string {
 // aseguradora (el servicio corre en un solo proceso).
 const emisionesEnCurso = new Set<number>();
 
+export function emisionEnCurso(id: number): boolean {
+  return emisionesEnCurso.has(id);
+}
+
 export async function conEmisionExclusiva<T>(
   id: number,
   fn: () => Promise<T>,

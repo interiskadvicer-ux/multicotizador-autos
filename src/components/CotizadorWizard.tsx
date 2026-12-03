@@ -370,7 +370,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vigenciaInicio }),
+        body: JSON.stringify({ vigenciaInicio, updatedAt: previa.updatedAt }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `${emisionDirecta.nombre} no emitió la póliza.`);

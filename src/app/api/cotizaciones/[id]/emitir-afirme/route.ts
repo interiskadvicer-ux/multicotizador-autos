@@ -28,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (r.error) return r.error;
   return NextResponse.json({
     ambiente: "produccion",
+    updatedAt: r.cot.updatedAt,
     faltantes: faltantesEmisionAfirme(r.cot),
   });
 }
@@ -48,7 +49,13 @@ async function emitir(req: Request, sesion: SesionUsuario, id: number) {
   if (cot.estado === "EMITIDA" || cot.estado === "CANCELADA") {
     return NextResponse.json({ error: "La cotización ya no se puede emitir." }, { status: 409 });
   }
-  const body = (await req.json().catch(() => null)) as { vigenciaInicio?: string } | null;
+  const body = (await req.json().catch(() => null)) as { vigenciaInicio?: string; updatedAt?: string } | null;
+  if (body?.updatedAt !== cot.updatedAt) {
+    return NextResponse.json(
+      { error: "La cotización cambió después de que la revisaste. Revísala y vuelve a emitir." },
+      { status: 409 },
+    );
+  }
   const vigenciaInicio = String(body?.vigenciaInicio ?? "");
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vigenciaInicio) || vigenciaInicio < hoy) {
