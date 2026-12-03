@@ -388,6 +388,10 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
   async function registrarEmitida() {
     const poliza = numeroPoliza.trim();
     if (!esAdmin || !poliza || !elegido || emitiendo) return;
+    if (!contratante.nombre?.trim() || !vehiculo.serie?.trim()) {
+      setError("Para registrar la póliza captura el nombre del contratante y la serie (VIN) del vehículo.");
+      return;
+    }
     if (
       !window.confirm(
         `¿Registrar la póliza ${poliza} de ${elegido.aseguradora} con inicio de vigencia ${vigenciaInicio}?`,
