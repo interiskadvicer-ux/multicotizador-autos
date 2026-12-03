@@ -65,8 +65,28 @@ interface ResumenCotizacion {
   primaTotal?: number;
 }
 
+export interface ConductoCobroBanorte {
+  nombreConducto?: string;
+  nombreBanco?: string;
+  marcaTarjeta?: string;
+}
+
+export interface ContextoCotizacionBanorte {
+  cuerpo: Record<string, unknown>;
+  items: unknown[];
+  resumen: ResumenCotizacion;
+  vigencia: string;
+  descuento: number;
+  conductosCobro: ConductoCobroBanorte[];
+  nombreMunicipio?: string;
+  nombreEstado?: string;
+}
+
 interface PolizaBanorte {
   vigencia?: string;
+  conductosCobro?: ConductoCobroBanorte[];
+  nombreMunicipio?: string;
+  nombreEstado?: string;
   resumenCotizacion?: ResumenCotizacion;
   certificado?: {
     nombrePlan?: string;
@@ -286,6 +306,7 @@ export async function cotizarBanorteReal(
   request: CotizacionRequest,
   descuento: number,
   claveBanorte: string,
+  alCotizar?: (ctx: ContextoCotizacionBanorte) => void,
 ): Promise<CotizacionResultado> {
   const cfg = getBanorteConfig();
   const inicioTiempo = Date.now();
@@ -407,6 +428,17 @@ export async function cotizarBanorteReal(
   const inicio = new Date();
   const fin = new Date();
   fin.setFullYear(fin.getFullYear() + 1);
+
+  alCotizar?.({
+    cuerpo,
+    items: itemsParaRecalculo(items),
+    resumen,
+    vigencia: poliza.vigencia || "ANUAL",
+    descuento: descuentoAplicado,
+    conductosCobro: poliza.conductosCobro ?? [],
+    nombreMunicipio: poliza.nombreMunicipio,
+    nombreEstado: poliza.nombreEstado,
+  });
 
   return {
     ...base,

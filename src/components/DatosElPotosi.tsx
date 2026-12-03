@@ -31,7 +31,7 @@ export default function DatosElPotosi({
   onChange,
   disabled,
 }: {
-  aseguradora?: "El Potosí" | "Afirme";
+  aseguradora?: "El Potosí" | "Afirme" | "Banorte";
   contratante: Contratante;
   onChange: (c: Contratante) => void;
   disabled?: boolean;
@@ -56,7 +56,7 @@ export default function DatosElPotosi({
       />
     </div>
   );
-  const afirme = aseguradora === "Afirme";
+  const afirme = aseguradora !== "El Potosí";
   const lista = (campo: Campo, label: string, opciones: { id: string; nombre: string }[], obligatorio = true) => (
     <div key={campo}>
       {etiqueta(label, obligatorio)}
