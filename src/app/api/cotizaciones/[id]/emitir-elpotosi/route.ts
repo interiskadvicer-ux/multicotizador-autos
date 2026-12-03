@@ -66,7 +66,12 @@ async function emitir(req: Request, sesion: SesionUsuario, id: number) {
     registrarActividad(sesion, "ELPOTOSI_EMISION_ERROR", `Cotización #${cot.id} (${ambiente}): ${mensaje}`);
     return NextResponse.json({ error: mensaje }, { status: 502 });
   }
-  const caratula = poliza.pdf ? guardarCaratula(poliza.pdf) : null;
+  let caratula: string | null = null;
+  try {
+    caratula = poliza.pdf ? guardarCaratula(poliza.pdf) : null;
+  } catch {
+    caratula = null;
+  }
   const notas = `Emitida en El Potosí (${ambiente}) · idePol ${poliza.idePol}`;
   const polizaId = emitirCotizacion(
     cot,
