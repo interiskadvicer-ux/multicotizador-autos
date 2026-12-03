@@ -61,6 +61,8 @@ export function parseDatosCotizacion(
         gsOcupacion: str(c.gsOcupacion, 5),
         gsGiro: str(c.gsGiro, 5),
         gsColonia: str(c.gsColonia, 10),
+        regimenFiscal: str(c.regimenFiscal, 3),
+        usoCfdi: str(c.usoCfdi, 4),
         genero: (c.genero === "H" || c.genero === "M" ? c.genero : "") as "" | "H" | "M",
         nacionalidad: (c.nacionalidad === "1" || c.nacionalidad === "2" ? c.nacionalidad : "") as "" | "1" | "2",
         pep: (c.pep === "S" || c.pep === "N" ? c.pep : "") as "" | "N" | "S",

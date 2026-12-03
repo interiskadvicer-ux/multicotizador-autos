@@ -1,0 +1,97 @@
+"use client";
+
+import type { Contratante } from "@/lib/cotizaciones";
+
+// Datos del cliente y del CFDI que El Potosí pide para emitir.
+const inputCls =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:bg-slate-100";
+const labelCls = "mb-1 block text-xs font-medium text-slate-600";
+
+const REGIMENES = [
+  ["605", "605 Sueldos y salarios"],
+  ["606", "606 Arrendamiento"],
+  ["612", "612 Personas físicas con actividades empresariales y profesionales"],
+  ["616", "616 Sin obligaciones fiscales"],
+  ["621", "621 Incorporación fiscal"],
+  ["625", "625 Plataformas tecnológicas"],
+  ["626", "626 Régimen simplificado de confianza"],
+  ["601", "601 General de ley personas morales"],
+  ["603", "603 Personas morales con fines no lucrativos"],
+].map(([id, nombre]) => ({ id, nombre }));
+const USOS_CFDI = [
+  ["G03", "G03 Gastos en general"],
+  ["S01", "S01 Sin efectos fiscales"],
+].map(([id, nombre]) => ({ id, nombre }));
+
+type Campo = keyof Contratante;
+
+export default function DatosElPotosi({
+  contratante,
+  onChange,
+  disabled,
+}: {
+  contratante: Contratante;
+  onChange: (c: Contratante) => void;
+  disabled?: boolean;
+}) {
+  const fisica = contratante.tipoPersona === "FISICA";
+  const set = (campo: Campo, valor: string) => onChange({ ...contratante, [campo]: valor });
+  const etiqueta = (texto: string, obligatorio = true) => (
+    <label className={labelCls}>
+      {texto}
+      {obligatorio && <span className="ml-0.5 text-red-600" aria-hidden="true">*</span>}
+    </label>
+  );
+  const texto = (campo: Campo, label: string, obligatorio = true, extra: Partial<JSX.IntrinsicElements["input"]> = {}) => (
+    <div key={campo}>
+      {etiqueta(label, obligatorio)}
+      <input
+        className={inputCls}
+        value={String(contratante[campo] ?? "")}
+        disabled={disabled}
+        onChange={(e) => set(campo, e.target.value)}
+        {...extra}
+      />
+    </div>
+  );
+  const lista = (campo: Campo, label: string, opciones: { id: string; nombre: string }[]) => (
+    <div key={campo}>
+      {etiqueta(label)}
+      <select
+        className={inputCls}
+        value={String(contratante[campo] ?? "")}
+        disabled={disabled}
+        onChange={(e) => set(campo, e.target.value)}
+      >
+        <option value="">Selecciona</option>
+        {opciones.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.nombre}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3 rounded-xl border border-sky-100 bg-sky-50/40 p-4">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-800">Datos para emitir (El Potosí)</h3>
+        <p className="text-xs text-slate-500">
+          El Potosí da de alta al cliente y factura con estos datos. Deben ser los datos reales del asegurado.
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {fisica && texto("nombres", "Nombre(s)", true, { maxLength: 100 })}
+        {fisica && texto("apellidoPaterno", "Apellido paterno", true, { maxLength: 60 })}
+        {fisica && texto("apellidoMaterno", "Apellido materno", false, { maxLength: 60 })}
+        {texto("fechaNacimiento", fisica ? "Fecha de nacimiento" : "Fecha de constitución", true, { type: "date" })}
+        {texto("numExterior", "Número exterior", true, { maxLength: 20 })}
+        {texto("numInterior", "Número interior", false, { maxLength: 20 })}
+        {texto("celular", "Celular", !contratante.telefono, { maxLength: 20, inputMode: "tel" })}
+        {lista("regimenFiscal", "Régimen fiscal", REGIMENES)}
+        {lista("usoCfdi", "Uso del CFDI", USOS_CFDI)}
+      </div>
+    </div>
+  );
+}

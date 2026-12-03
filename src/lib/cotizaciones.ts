@@ -58,6 +58,9 @@ export interface Contratante {
   gsOcupacion?: string;
   gsGiro?: string;
   gsColonia?: string;
+  // Datos fiscales del CFDI (claves del SAT).
+  regimenFiscal?: string;
+  usoCfdi?: string;
 }
 
 export interface DetalleVehiculo {

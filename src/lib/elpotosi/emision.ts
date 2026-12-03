@@ -10,6 +10,9 @@ import {
   urlCotizador,
 } from "./client";
 import { domicilioPorCp } from "./catalogos";
+import type { CotizacionGuardada } from "@/lib/cotizaciones";
+import { resolverDescuento } from "@/insurers/base";
+import { cotizarElPotosiReal } from "./cotizacion";
 
 export interface PersonaEmisionElPotosi {
   tipoPersona: "F" | "M";
@@ -122,4 +125,97 @@ export async function descargarPolizaElPotosi(idePol: string): Promise<Buffer> {
   throw new ElPotosiError(
     `El Potosí no devolvió el PDF de la póliza ${idePol}: ${texto.slice(0, 200)}`,
   );
+}
+
+export function ambienteEmisionElPotosi(): "produccion" | "pruebas" {
+  return getElPotosiConfig().usuario === "MC010000" ? "pruebas" : "produccion";
+}
+
+export function faltantesEmisionElPotosi(cot: CotizacionGuardada): string[] {
+  const c = cot.contratante;
+  const v = cot.detalleVehiculo;
+  const faltan: string[] = [];
+  const req = (ok: unknown, campo: string) => !ok && faltan.push(campo);
+  req(cot.request?.vehiculo?.claveElPotosi, "clave del vehículo de El Potosí");
+  req(["CONTADO", "SEMESTRAL", "TRIMESTRAL"].includes(cot.request?.formaPago), "forma de pago contado, semestral o trimestral");
+  req(c, "contratante");
+  if (!c) return faltan;
+  if (c.tipoPersona === "FISICA") {
+    req(c.nombres, "nombre(s)");
+    req(c.apellidoPaterno, "apellido paterno");
+  } else {
+    req(c.nombre, "razón social");
+  }
+  req(/^\d{4}-\d{2}-\d{2}$/.test(c.fechaNacimiento ?? ""), c.tipoPersona === "FISICA" ? "fecha de nacimiento" : "fecha de constitución");
+  req(c.rfc, "RFC");
+  req(c.calle, "calle");
+  req(c.numExterior, "número exterior");
+  req(/^\d{5}$/.test(c.cp), "código postal");
+  req(c.telefono || c.celular, "teléfono o celular");
+  req(c.email, "correo");
+  req(c.regimenFiscal, "régimen fiscal");
+  req(c.usoCfdi, "uso del CFDI");
+  req((v?.serie ?? "").replace(/[^A-Za-z0-9]/g, "").length === 17, "número de serie de 17 caracteres");
+  return faltan;
+}
+
+// Vuelve a cotizar el paquete elegido (folio y plan de pago vigentes) y emite.
+export async function emitirCotizacionElPotosi(
+  cot: CotizacionGuardada,
+  inicioVigencia: string,
+): Promise<PolizaElPotosi & { primaTotal?: number; pdf?: Buffer }> {
+  const faltan = faltantesEmisionElPotosi(cot);
+  if (faltan.length)
+    throw new ElPotosiError(`Faltan datos para emitir en El Potosí: ${faltan.join(", ")}.`);
+  const c = cot.contratante!;
+  const v = cot.detalleVehiculo!;
+  const request = { ...cot.request, paquete: cot.seleccion?.paquete ?? cot.request.paquete };
+  const descuento = resolverDescuento(request, "elpotosi", getElPotosiConfig().descuentoDefault);
+  const cotizado = await cotizarElPotosiReal(
+    "elpotosi",
+    "Seguros El Potosí",
+    request,
+    descuento,
+    request.vehiculo.claveElPotosi!.trim(),
+  );
+  if (cotizado.status !== "success" || !cotizado.noCotizacion || !cotizado.referenciaEmision)
+    throw new ElPotosiError(cotizado.error ?? "El Potosí no devolvió folio para emitir.");
+  const fisica = c.tipoPersona === "FISICA";
+  const calle = c.calle.trim();
+  const numExt = (c.numExterior ?? "").trim();
+  const calleTraeNumero = !!numExt && calle.toUpperCase().endsWith(` ${numExt.toUpperCase()}`);
+  const contratante: PersonaEmisionElPotosi = {
+    tipoPersona: fisica ? "F" : "M",
+    nombre: (fisica ? c.nombres! : c.nombre).trim(),
+    apellidoPaterno: fisica ? c.apellidoPaterno!.trim() : "",
+    apellidoMaterno: fisica ? (c.apellidoMaterno ?? "").trim() : "",
+    rfc: c.rfc.trim(),
+    fechaNacimiento: c.fechaNacimiento!,
+    telefono: (c.telefono || c.celular || "").replace(/\D/g, ""),
+    telefono2: (c.celular || c.telefono || "").replace(/\D/g, ""),
+    email: c.email.trim(),
+    calle: calleTraeNumero ? calle.slice(0, -numExt.length).trim() : calle,
+    numeroExterior: numExt,
+    numeroInterior: c.numInterior?.trim(),
+    cp: c.cp,
+    colonia: c.colonia,
+  };
+  const poliza = await emitirElPotosi({
+    folioCotizacion: cotizado.noCotizacion,
+    formaPagoId: cotizado.referenciaEmision,
+    inicioVigencia,
+    serie: v.serie,
+    motor: v.motor,
+    placa: v.placas,
+    descuento,
+    contratante,
+    facturacion: {
+      nombre: fisica ? [contratante.nombre, contratante.apellidoPaterno, contratante.apellidoMaterno].filter(Boolean).join(" ") : contratante.nombre,
+      cpFiscal: c.cp,
+      regimenFiscal: c.regimenFiscal!,
+      usoCFDI: c.usoCfdi!,
+    },
+  });
+  const pdf = await descargarPolizaElPotosi(poliza.idePol).catch(() => undefined);
+  return { ...poliza, primaTotal: cotizado.prima?.primaTotal, pdf };
 }

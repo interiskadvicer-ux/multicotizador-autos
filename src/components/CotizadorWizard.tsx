@@ -21,6 +21,7 @@ import { formatMXN } from "@/lib/format";
 import type { UbicacionCp } from "@/lib/sepomex";
 import DatosArt492 from "@/components/DatosArt492";
 import DatosGs from "@/components/DatosGs";
+import DatosElPotosi from "@/components/DatosElPotosi";
 
 const PASOS = ["Datos y coberturas", "Comparativo", "Contratante", "Vehículo", "Resumen"];
 
@@ -96,6 +97,7 @@ const EMISION_DIRECTA: Record<string, { nombre: string; ruta: string; espera: st
     ruta: "emitir-gs",
     espera: " Puede tardar hasta 3 minutos.",
   },
+  elpotosi: { nombre: "El Potosí", ruta: "emitir-elpotosi", espera: " Puede tardar hasta 1 minuto." },
 };
 
 export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotizacionId }: Props) {
@@ -703,6 +705,9 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
           )}
           {seleccion?.aseguradoraId === "generalseguros" && (
             <DatosGs contratante={contratante} onChange={setContratante} disabled={bloqueada} />
+          )}
+          {seleccion?.aseguradoraId === "elpotosi" && (
+            <DatosElPotosi contratante={contratante} onChange={setContratante} disabled={bloqueada} />
           )}
           {/^\d{5}$/.test(contratante.cp) && !ubicacion?.colonias.length && (
             <p className="text-xs text-amber-700">
