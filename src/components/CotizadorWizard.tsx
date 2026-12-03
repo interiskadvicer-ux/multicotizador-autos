@@ -151,6 +151,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
     new Date().toLocaleDateString("en-CA"),
   );
   const [emitiendo, setEmitiendo] = useState(false);
+  const [numeroPoliza, setNumeroPoliza] = useState("");
   const [ligas, setLigas] = useState<{ etiqueta: string; url: string }[]>([]);
 
   const bloqueada = estado === "EMITIDA" || estado === "CANCELADA";
@@ -337,12 +338,18 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
     if (!cotId) return;
     setAviso(null);
     const url = `/api/cotizaciones/${cotId}/${emisionDirecta.ruta}`;
-    const previa = await fetch(url).then((r) => r.json()).catch(() => null);
-    if (previa?.faltantes?.length) {
+    const previa = await fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (previa?.ambiente !== "produccion" && previa?.ambiente !== "pruebas") {
+      setError(`No se pudo verificar el ambiente de emisión de ${emisionDirecta.nombre}. Intenta de nuevo.`);
+      return;
+    }
+    if (previa.faltantes?.length) {
       setError(`Faltan datos para emitir en ${emisionDirecta.nombre}: ${previa.faltantes.join(", ")}.`);
       return;
     }
-    const ambiente = previa?.ambiente === "produccion" ? "póliza real" : `ambiente ${previa?.ambiente ?? "pruebas"}`;
+    const ambiente = previa.ambiente === "produccion" ? "póliza real" : "ambiente de pruebas";
     if (
       !window.confirm(
         `¿Emitir la cotización #${cotId} en ${emisionDirecta.nombre} (${ambiente}) con inicio de vigencia ${vigenciaInicio}?${emisionDirecta.espera}`,
@@ -366,6 +373,39 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
           data.impresion?.mensaje ? ` Impresión: ${data.impresion.mensaje}` : ""
         }`,
       );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error inesperado.");
+    } finally {
+      setEmitiendo(false);
+    }
+  }
+
+  // Registra una póliza que se emitió en el portal de la aseguradora.
+  async function registrarEmitida() {
+    const poliza = numeroPoliza.trim();
+    if (!esAdmin || !poliza || !elegido) return;
+    if (
+      !window.confirm(
+        `¿Registrar la póliza ${poliza} de ${elegido.aseguradora} con inicio de vigencia ${vigenciaInicio}?`,
+      )
+    )
+      return;
+    const cotId = await guardar("GUARDADA");
+    if (!cotId) return;
+    setEmitiendo(true);
+    setError(null);
+    setAviso(null);
+    try {
+      const res = await fetch(`/api/cotizaciones/${cotId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ soloEstado: true, estado: "EMITIDA", numeroPoliza: poliza, vigenciaInicio }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "No se pudo registrar la póliza.");
+      setEstado("EMITIDA");
+      setLigas([]);
+      setAviso(`Póliza ${poliza} registrada en Pólizas.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado.");
     } finally {
@@ -418,7 +458,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
             <li key={p}>
               <button
                 type="button"
-                disabled={!disponible}
+                disabled={!disponible || emitiendo}
                 onClick={() => setPaso(i)}
                 className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
                   paso === i
@@ -765,12 +805,17 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
             </div>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <button type="button" onClick={() => setPaso(3)} className={btnSecundario}>
+            <button
+              type="button"
+              onClick={() => setPaso(3)}
+              disabled={emitiendo}
+              className={btnSecundario}
+            >
               Atrás
             </button>
             <div className="flex flex-wrap items-end gap-2">
               {accionesGuardar}
-              {emisionDirecta && !bloqueada ? (
+              {esAdmin && elegido && !bloqueada ? (
                 <>
                   <label className="text-xs text-slate-600">
                     Inicio de vigencia
@@ -783,14 +828,32 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                       className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                     />
                   </label>
+                  <label className="text-xs text-slate-600">
+                    Número de póliza (si la emitiste en el portal de la aseguradora)
+                    <input
+                      value={numeroPoliza}
+                      onChange={(e) => setNumeroPoliza(e.target.value)}
+                      className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </label>
                   <button
                     type="button"
-                    onClick={emitirDirecto}
-                    disabled={guardando || emitiendo || !vigenciaInicio}
-                    className={btnPrimario}
+                    onClick={registrarEmitida}
+                    disabled={guardando || emitiendo || !vigenciaInicio || !numeroPoliza.trim()}
+                    className={btnSecundario}
                   >
-                    {emitiendo ? "Emitiendo…" : `Emitir en ${emisionDirecta.nombre}`}
+                    Registrar póliza
                   </button>
+                  {emisionDirecta && (
+                    <button
+                      type="button"
+                      onClick={emitirDirecto}
+                      disabled={guardando || emitiendo || !vigenciaInicio}
+                      className={btnPrimario}
+                    >
+                      {emitiendo ? "Emitiendo…" : `Emitir en ${emisionDirecta.nombre}`}
+                    </button>
+                  )}
                 </>
               ) : (
                 <button
