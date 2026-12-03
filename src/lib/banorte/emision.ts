@@ -66,6 +66,7 @@ function conductoSinCargo(ctx: ContextoCotizacionBanorte): string {
 export interface PolizaBanorteEmitida {
   numeroPoliza: string;
   numCotizacion: number;
+  primaNeta?: number;
   primaTotal?: number;
   pdf?: Buffer;
 }
@@ -92,6 +93,12 @@ export async function emitirCotizacionBanorte(
   );
   if (cotizado.status !== "success" || !ctx)
     throw new BanorteError(cotizado.error ?? "Banorte no cotizó para emitir.");
+  const esperada = cot.primaTotal;
+  const nueva = cotizado.prima?.primaTotal;
+  if (esperada != null && nueva != null && Math.abs(nueva - esperada) > 1)
+    throw new BanorteError(
+      `La prima cambió de $${esperada.toFixed(2)} a $${nueva.toFixed(2)}. Vuelve a cotizar y revisa antes de emitir.`,
+    );
   const conducto = conductoSinCargo(ctx);
 
   const contacto = [
@@ -183,7 +190,7 @@ export async function emitirCotizacionBanorte(
   });
   if (!emitida.numPoliza) throw new BanorteError("Banorte no devolvió número de póliza.");
   const pdf = await imprimirPolizaBanorte(numCotizacion).catch(() => undefined);
-  return { numeroPoliza: String(emitida.numPoliza), numCotizacion, primaTotal: cotizado.prima?.primaTotal, pdf };
+  return { numeroPoliza: String(emitida.numPoliza), numCotizacion, primaNeta: cotizado.prima?.primaNeta, primaTotal: cotizado.prima?.primaTotal, pdf };
 }
 
 export async function imprimirPolizaBanorte(numCotizacion: number): Promise<Buffer> {

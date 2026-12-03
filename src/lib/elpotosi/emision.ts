@@ -163,7 +163,7 @@ export function faltantesEmisionElPotosi(cot: CotizacionGuardada): string[] {
 export async function emitirCotizacionElPotosi(
   cot: CotizacionGuardada,
   inicioVigencia: string,
-): Promise<PolizaElPotosi & { primaTotal?: number; pdf?: Buffer }> {
+): Promise<PolizaElPotosi & { primaNeta?: number; primaTotal?: number; pdf?: Buffer }> {
   const faltan = faltantesEmisionElPotosi(cot);
   if (faltan.length)
     throw new ElPotosiError(`Faltan datos para emitir en El Potosí: ${faltan.join(", ")}.`);
@@ -180,6 +180,12 @@ export async function emitirCotizacionElPotosi(
   );
   if (cotizado.status !== "success" || !cotizado.noCotizacion || !cotizado.referenciaEmision)
     throw new ElPotosiError(cotizado.error ?? "El Potosí no devolvió folio para emitir.");
+  const esperada = cot.primaTotal;
+  const nueva = cotizado.prima?.primaTotal;
+  if (esperada != null && nueva != null && Math.abs(nueva - esperada) > 1)
+    throw new ElPotosiError(
+      `La prima cambió de $${esperada.toFixed(2)} a $${nueva.toFixed(2)}. Vuelve a cotizar y revisa antes de emitir.`,
+    );
   const fisica = c.tipoPersona === "FISICA";
   const calle = c.calle.trim();
   const numExt = (c.numExterior ?? "").trim();
@@ -217,5 +223,5 @@ export async function emitirCotizacionElPotosi(
     },
   });
   const pdf = await descargarPolizaElPotosi(poliza.idePol).catch(() => undefined);
-  return { ...poliza, primaTotal: cotizado.prima?.primaTotal, pdf };
+  return { ...poliza, primaNeta: cotizado.prima?.primaNeta, primaTotal: cotizado.prima?.primaTotal, pdf };
 }

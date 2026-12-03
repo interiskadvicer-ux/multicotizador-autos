@@ -60,6 +60,7 @@ function finVigencia(inicio: string): string {
 export interface PolizaAfirme {
   idPoliza: string;
   numeroPoliza: string;
+  primaNeta?: number;
   primaTotal?: number;
   pdf?: Buffer;
 }
@@ -81,6 +82,12 @@ export async function emitirCotizacionAfirme(
   ]);
   if (cotizado.status !== "success" || !cotizado.noCotizacion)
     throw new AfirmeError(cotizado.error ?? "Afirme no devolvió el id de cotización para emitir.");
+  const esperada = cot.primaTotal;
+  const nueva = cotizado.prima?.primaTotal;
+  if (esperada != null && nueva != null && Math.abs(nueva - esperada) > 1)
+    throw new AfirmeError(
+      `La prima cambió de $${esperada.toFixed(2)} a $${nueva.toFixed(2)}. Vuelve a cotizar y revisa antes de emitir.`,
+    );
   if (!ubicacion.stateId || !ubicacion.cityId)
     throw new AfirmeError(`Afirme no reconoce el código postal ${c.cp}.`);
   const colonia = Object.entries(ubicacion.mapColonies ?? {}).find(
@@ -153,6 +160,7 @@ export async function emitirCotizacionAfirme(
   return {
     idPoliza: String(r.idPoliza ?? ""),
     numeroPoliza: r.numeroPoliza,
+    primaNeta: cotizado.prima?.primaNeta,
     primaTotal: cotizado.prima?.primaTotal,
     pdf,
   };

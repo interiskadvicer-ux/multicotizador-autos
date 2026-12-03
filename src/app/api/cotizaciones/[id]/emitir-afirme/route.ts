@@ -80,7 +80,7 @@ async function emitir(req: Request, sesion: SesionUsuario, id: number) {
     notas,
     sesion.id,
     caratula,
-    poliza.primaTotal != null ? { primaTotal: poliza.primaTotal } : {},
+    { primaNeta: poliza.primaNeta, primaTotal: poliza.primaTotal },
   );
   registrarActividad(
     sesion,
