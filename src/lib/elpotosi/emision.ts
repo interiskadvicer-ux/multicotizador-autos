@@ -207,7 +207,7 @@ export async function emitirCotizacionElPotosi(
     serie: v.serie,
     motor: v.motor,
     placa: v.placas,
-    descuento,
+    descuento: cotizado.prima?.descuentoPorcentaje ?? descuento,
     contratante,
     facturacion: {
       nombre: fisica ? [contratante.nombre, contratante.apellidoPaterno, contratante.apellidoMaterno].filter(Boolean).join(" ") : contratante.nombre,
