@@ -14,6 +14,7 @@ export default async function CotizarPage({
     <CotizadorWizard
       key={searchParams.id ?? "nueva"}
       puedeDescontar={sesion.rol !== "AGENTE"}
+      esAdmin={sesion.rol === "ADMIN"}
       cotizacionId={Number.isInteger(id) && id > 0 ? id : null}
     />
   );

@@ -85,10 +85,20 @@ async function pedirCotizacion(request: CotizacionRequest): Promise<CotizacionRe
 
 interface Props {
   puedeDescontar: boolean;
+  esAdmin?: boolean;
   cotizacionId: number | null;
 }
 
-export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props) {
+const EMISION_DIRECTA: Record<string, { nombre: string; ruta: string; espera: string }> = {
+  qualitas: { nombre: "Quálitas", ruta: "emitir-qualitas", espera: "" },
+  generalseguros: {
+    nombre: "General de Seguros",
+    ruta: "emitir-gs",
+    espera: " Puede tardar hasta 3 minutos.",
+  },
+};
+
+export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotizacionId }: Props) {
   const [paso, setPaso] = useState(0);
   const [resultados, setResultados] = useState<CotizacionResultado[] | null>(null);
   const [ultimaSolicitud, setUltimaSolicitud] = useState<CotizacionRequest | null>(null);
@@ -137,6 +147,11 @@ export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props)
   const coloniasCp = ubicacion?.colonias ?? [];
   const [vehiculo, setVehiculo] = useState<DetalleVehiculo>(VEHICULO_VACIO);
   const [guardando, setGuardando] = useState(false);
+  const [vigenciaInicio, setVigenciaInicio] = useState(() =>
+    new Date().toLocaleDateString("en-CA"),
+  );
+  const [emitiendo, setEmitiendo] = useState(false);
+  const [ligas, setLigas] = useState<{ etiqueta: string; url: string }[]>([]);
 
   const bloqueada = estado === "EMITIDA" || estado === "CANCELADA";
   const maxPaso = !resultados ? 0 : !seleccion ? 1 : 4;
@@ -274,8 +289,8 @@ export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props)
     }
   }
 
-  async function guardar(nuevoEstado: "GUARDADA" | "EMISION_SOLICITADA") {
-    if (!ultimaSolicitud || !resultados) return;
+  async function guardar(nuevoEstado: "GUARDADA" | "EMISION_SOLICITADA"): Promise<number | null> {
+    if (!ultimaSolicitud || !resultados) return null;
     setGuardando(true);
     setError(null);
     setAviso(null);
@@ -304,10 +319,57 @@ export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props)
           ? `Solicitud de emisión enviada (cotización #${nuevoId}). Te avisaremos cuando la póliza esté emitida.`
           : `Cotización #${nuevoId} guardada.`,
       );
+      return nuevoId;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error inesperado.");
+      return null;
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const emisionDirecta = esAdmin && seleccion ? EMISION_DIRECTA[seleccion.aseguradoraId] : undefined;
+
+  // Guarda los datos capturados y emite en la aseguradora sin pasar por Cotizaciones.
+  async function emitirDirecto() {
+    if (!emisionDirecta) return;
+    const cotId = await guardar("GUARDADA");
+    if (!cotId) return;
+    setAviso(null);
+    const url = `/api/cotizaciones/${cotId}/${emisionDirecta.ruta}`;
+    const previa = await fetch(url).then((r) => r.json()).catch(() => null);
+    if (previa?.faltantes?.length) {
+      setError(`Faltan datos para emitir en ${emisionDirecta.nombre}: ${previa.faltantes.join(", ")}.`);
+      return;
+    }
+    const ambiente = previa?.ambiente === "produccion" ? "póliza real" : `ambiente ${previa?.ambiente ?? "pruebas"}`;
+    if (
+      !window.confirm(
+        `¿Emitir la cotización #${cotId} en ${emisionDirecta.nombre} (${ambiente}) con inicio de vigencia ${vigenciaInicio}?${emisionDirecta.espera}`,
+      )
+    )
+      return;
+    setEmitiendo(true);
+    setError(null);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vigenciaInicio }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? `${emisionDirecta.nombre} no emitió la póliza.`);
+      setEstado("EMITIDA");
+      setLigas(data.impresion?.documentos ?? data.documentos ?? []);
+      setAviso(
+        `${emisionDirecta.nombre} emitió la póliza ${data.resultado.numeroPoliza}. Ya está registrada en Pólizas.${
+          data.impresion?.mensaje ? ` Impresión: ${data.impresion.mensaje}` : ""
+        }`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado.");
     } finally {
-      setGuardando(false);
+      setEmitiendo(false);
     }
   }
 
@@ -393,6 +455,17 @@ export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props)
       {aviso && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
           {aviso}{" "}
+          {ligas.map((l) => (
+            <a
+              key={l.url}
+              href={l.url}
+              target="_blank"
+              rel="noreferrer"
+              className="mr-2 font-semibold underline"
+            >
+              {l.etiqueta}
+            </a>
+          ))}
           <a href="/cotizaciones" className="font-semibold underline">
             Ver mis cotizaciones
           </a>
@@ -695,16 +768,40 @@ export default function CotizadorWizard({ puedeDescontar, cotizacionId }: Props)
             <button type="button" onClick={() => setPaso(3)} className={btnSecundario}>
               Atrás
             </button>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-end gap-2">
               {accionesGuardar}
-              <button
-                type="button"
-                onClick={() => guardar("EMISION_SOLICITADA")}
-                disabled={guardando || bloqueada || estado === "EMISION_SOLICITADA"}
-                className={btnPrimario}
-              >
-                {estado === "EMISION_SOLICITADA" ? "Emisión solicitada" : "Solicitar emisión"}
-              </button>
+              {emisionDirecta && !bloqueada ? (
+                <>
+                  <label className="text-xs text-slate-600">
+                    Inicio de vigencia
+                    <input
+                      type="date"
+                      required
+                      min={new Date().toLocaleDateString("en-CA")}
+                      value={vigenciaInicio}
+                      onChange={(e) => setVigenciaInicio(e.target.value)}
+                      className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={emitirDirecto}
+                    disabled={guardando || emitiendo || !vigenciaInicio}
+                    className={btnPrimario}
+                  >
+                    {emitiendo ? "Emitiendo…" : `Emitir en ${emisionDirecta.nombre}`}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => guardar("EMISION_SOLICITADA")}
+                  disabled={guardando || bloqueada || estado === "EMISION_SOLICITADA"}
+                  className={btnPrimario}
+                >
+                  {estado === "EMISION_SOLICITADA" ? "Emisión solicitada" : "Solicitar emisión"}
+                </button>
+              )}
             </div>
           </div>
         </section>
