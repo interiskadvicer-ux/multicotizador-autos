@@ -23,8 +23,7 @@ export function ambienteEmisionBanorte(): "produccion" | "pruebas" {
 function partirNombre(completo: string) {
   const p = sinAcentos(completo).trim().split(/\s+/).filter(Boolean);
   if (p.length < 2) return null;
-  if (p.length === 2) return { nombre: p[0], apellidoPaterno: p[1], apellidoMaterno: "" };
-  return { nombre: p.slice(0, -2).join(" "), apellidoPaterno: p[p.length - 2], apellidoMaterno: p[p.length - 1] };
+  return { nombre: p.slice(0, -1).join(" "), apellidoPaterno: p[p.length - 1], apellidoMaterno: "" };
 }
 
 export function faltantesEmisionBanorte(cot: CotizacionGuardada): string[] {
@@ -35,8 +34,9 @@ export function faltantesEmisionBanorte(cot: CotizacionGuardada): string[] {
   req(cot.request?.vehiculo?.claveBanorte, "clave del vehículo de Banorte");
   req(cot.request?.formaPago === "CONTADO", "forma de pago de contado (Banorte se cotiza y emite de contado)");
   req(c, "contratante");
-  req(partirNombre(cot.request?.conductor?.nombre ?? ""), "nombre y apellido del conductor");
   if (!c) return faltan;
+  if (c.tipoPersona !== "FISICA")
+    req(partirNombre(cot.request?.conductor?.nombre ?? ""), "nombre y apellido del conductor");
   if (c.tipoPersona === "FISICA") {
     req(c.nombres, "nombre(s)");
     req(c.apellidoPaterno, "apellido paterno");
@@ -187,8 +187,12 @@ export async function emitirCotizacionBanorte(
       asegurado: persona,
       conductores: [
         {
-          ...partirNombre(cot.request.conductor.nombre)!,
-          sexo: cot.request.conductor.genero === "F" ? "FEMENINO" : "MASCULINO",
+          ...(fisica
+            ? { nombre, apellidoPaterno, apellidoMaterno, sexo: c.genero === "M" ? "FEMENINO" : "MASCULINO" }
+            : {
+                ...partirNombre(cot.request.conductor.nombre)!,
+                sexo: cot.request.conductor.genero === "F" ? "FEMENINO" : "MASCULINO",
+              }),
         },
       ],
       ...(inicioVigencia !== hoy ? { emision: { fechaInicioVigencia: `${inicioVigencia} 00:00:00` } } : {}),
