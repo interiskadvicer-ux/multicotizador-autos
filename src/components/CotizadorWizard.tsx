@@ -851,6 +851,16 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                   >
                     Registrar póliza
                   </button>
+                  {!emisionDirecta && (
+                    <button
+                      type="button"
+                      onClick={() => guardar("EMISION_SOLICITADA")}
+                      disabled={guardando || emitiendo || estado === "EMISION_SOLICITADA"}
+                      className={btnSecundario}
+                    >
+                      {estado === "EMISION_SOLICITADA" ? "Emisión solicitada" : "Solicitar emisión"}
+                    </button>
+                  )}
                   {emisionDirecta && (
                     <button
                       type="button"
