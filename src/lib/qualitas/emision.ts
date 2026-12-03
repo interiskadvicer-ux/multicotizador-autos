@@ -143,7 +143,7 @@ export function construirXmlEmision(
       ? [c.apellidoPaterno, c.apellidoMaterno, c.nombres].filter(Boolean).join(" ")
       : c.nombre;
   const descuento = cot.request.descuentos?.qualitas ?? cfg.descuentoDefault;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   // Quálitas arma el domicilio con la calle y los números de las reglas 1 y 2.
   const calle = c.calle.trim();
   const numExt = (c.numExterior ?? "").trim();

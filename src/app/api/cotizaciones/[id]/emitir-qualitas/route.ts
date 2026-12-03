@@ -43,7 +43,7 @@ async function emitir(req: Request, sesion: SesionUsuario, id: number) {
   }
   const body = (await req.json().catch(() => null)) as { vigenciaInicio?: string } | null;
   const vigenciaInicio = String(body?.vigenciaInicio ?? "");
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vigenciaInicio) || vigenciaInicio < hoy) {
     return NextResponse.json(
       { error: "El inicio de vigencia no puede ser anterior a hoy." },

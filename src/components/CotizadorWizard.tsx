@@ -334,7 +334,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
   // Guarda los datos capturados y emite en la aseguradora sin pasar por Cotizaciones.
   async function emitirDirecto() {
     if (!emisionDirecta || emitiendo) return;
-    if (vigenciaInicio < new Date().toLocaleDateString("en-CA")) {
+    if (vigenciaInicio < new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })) {
       setError("Para emitir en la aseguradora, el inicio de vigencia no puede ser anterior a hoy.");
       return;
     }
