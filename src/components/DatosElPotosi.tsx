@@ -37,7 +37,12 @@ export default function DatosElPotosi({
   disabled?: boolean;
 }) {
   const fisica = contratante.tipoPersona === "FISICA";
-  const set = (campo: Campo, valor: string) => onChange({ ...contratante, [campo]: valor });
+  const set = (campo: Campo, valor: string) => {
+    const c = { ...contratante, [campo]: valor };
+    if (c.tipoPersona === "FISICA" && ["nombres", "apellidoPaterno", "apellidoMaterno"].includes(campo))
+      c.nombre = [c.nombres, c.apellidoPaterno, c.apellidoMaterno].map((s) => s?.trim()).filter(Boolean).join(" ");
+    onChange(c);
+  };
   const etiqueta = (texto: string, obligatorio = true) => (
     <label className={labelCls}>
       {texto}
