@@ -154,9 +154,10 @@ function normalizarTexto(t: string): string {
 export function domicilioPorCp(
   cp: string,
   colonia?: string,
+  exacta = false,
 ): Promise<DomicilioElPotosi> {
   const { usuario } = getElPotosiConfig();
-  return conCache(`cp:${cp}:${colonia ? normalizarTexto(colonia) : ""}`, async () => {
+  return conCache(`cp:${cp}:${colonia ? normalizarTexto(colonia) : ""}:${exacta}`, async () => {
     const asentamientos = await conCache(`asentamientos:${cp}`, () =>
       llamarElPotosi<Asentamiento[]>(
         urlCotizador("Sepomex/ObtenerAsentamientos", { CodUsr: usuario, CodigoPostal: cp }),
@@ -165,7 +166,9 @@ export function domicilioPorCp(
     const buscada = colonia ? normalizarTexto(colonia) : "";
     const a =
       asentamientos.find((x) => buscada && normalizarTexto(x.descripcion) === buscada) ??
-      asentamientos[0];
+      (exacta ? undefined : asentamientos[0]);
+    if (!a && exacta && asentamientos.length)
+      throw new Error(`El Potosí no tiene la colonia "${colonia}" en el código postal ${cp}.`);
     if (!a) throw new Error(`El Potosí no reconoce el código postal ${cp}.`);
     const municipios = await conCache(`municipios:${a.c_Estado}`, () =>
       llamarElPotosi<Municipio[]>(

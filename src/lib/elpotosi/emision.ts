@@ -55,7 +55,7 @@ export interface PolizaElPotosi {
 }
 
 async function persona(p: PersonaEmisionElPotosi) {
-  const d = await domicilioPorCp(p.cp, p.colonia);
+  const d = await domicilioPorCp(p.cp, p.colonia, true);
   return {
     nombre: p.nombre,
     apellidoPatern: p.apellidoPaterno,
