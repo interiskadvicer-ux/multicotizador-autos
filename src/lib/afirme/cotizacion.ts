@@ -19,7 +19,7 @@ import { AfirmeError, AfirmeNoConfigurado, llamarAfirme } from "./client";
 import { resolverVehiculo, type VehiculoAfirme } from "./catalogos";
 
 // Formas de pago del multicotizador -> idFormaPago de Afirme.
-const FORMA_PAGO_AFIRME: Record<FormaPago, string> = {
+export const FORMA_PAGO_AFIRME: Record<FormaPago, string> = {
   CONTADO: "1",
   SEMESTRAL: "2",
   TRIMESTRAL: "3",

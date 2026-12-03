@@ -124,6 +124,18 @@ async function soapRaw(
   return unescapeXml(retorno).trim();
 }
 
+// Ejecuta una operación SOAP y devuelve el <return> como texto.
+export async function llamarAfirmeTexto(
+  operacion: string,
+  params: Record<string, string | number>,
+): Promise<string> {
+  const cfg = getAfirmeConfig();
+  if (!credencialesConfiguradas(cfg)) throw new AfirmeNoConfigurado();
+  const texto = await soapRaw(cfg, operacion, params, await obtenerToken(cfg));
+  if (!esTokenInvalido(texto)) return texto;
+  return soapRaw(cfg, operacion, params, await obtenerToken(cfg, true));
+}
+
 // Ejecuta una operación SOAP y devuelve el JSON del <return> ya parseado.
 // Reintenta una vez con token nuevo cuando Afirme reporta token inactivo.
 export async function llamarAfirme<T>(

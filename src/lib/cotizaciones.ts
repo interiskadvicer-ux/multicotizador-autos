@@ -60,6 +60,7 @@ export interface Contratante {
   gsColonia?: string;
   // Datos fiscales del CFDI (claves del SAT).
   regimenFiscal?: string;
+  estadoCivil?: "" | "C" | "S" | "V" | "D";
   usoCfdi?: string;
 }
 
