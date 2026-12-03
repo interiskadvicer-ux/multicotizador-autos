@@ -26,6 +26,7 @@ export function faltantesEmisionBanorte(cot: CotizacionGuardada): string[] {
   const faltan: string[] = [];
   const req = (ok: unknown, campo: string) => !ok && faltan.push(campo);
   req(cot.request?.vehiculo?.claveBanorte, "clave del vehículo de Banorte");
+  req(cot.request?.formaPago === "CONTADO", "forma de pago de contado (Banorte se cotiza y emite de contado)");
   req(c, "contratante");
   if (!c) return faltan;
   if (c.tipoPersona === "FISICA") {
