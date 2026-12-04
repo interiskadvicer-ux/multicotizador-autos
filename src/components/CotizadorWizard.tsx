@@ -486,7 +486,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
             <li key={p}>
               <button
                 type="button"
-                disabled={!disponible || emitiendo}
+                disabled={!disponible || emitiendo || hdiCotId !== null}
                 onClick={() => setPaso(i)}
                 className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
                   paso === i
@@ -845,7 +845,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
             <button
               type="button"
               onClick={() => setPaso(3)}
-              disabled={emitiendo}
+              disabled={emitiendo || hdiCotId !== null}
               className={btnSecundario}
             >
               Atrás
