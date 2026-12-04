@@ -114,8 +114,6 @@ export default function PolizasManager({ soloLectura = false }: Props) {
     }
   }, [soloLectura]);
 
-  const nombreAgente = (id?: number | null) =>
-    agentes.find((a) => a.id === id)?.nombre ?? "—";
 
   const vencimientos = useMemo(
     () => polizas.filter((p) => p.estado !== "VIGENTE"),
@@ -227,6 +225,37 @@ export default function PolizasManager({ soloLectura = false }: Props) {
       setError(err instanceof Error ? err.message : "Error inesperado.");
     } finally {
       setGuardando(false);
+    }
+  }
+
+  async function asignarAgente(p: PolizaConEstado, agenteId: number | null) {
+    setError(null);
+    try {
+      const res = await fetch(`/api/polizas/${p.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          numeroPoliza: p.numeroPoliza,
+          ramo: p.ramo,
+          aseguradora: p.aseguradora,
+          asegurado: p.asegurado,
+          primaNeta: p.primaNeta,
+          primaTotal: p.primaTotal,
+          vigenciaInicio: p.vigenciaInicio,
+          vigenciaFin: p.vigenciaFin,
+          notas: p.notas || undefined,
+          formaPago: p.formaPago ?? "ANUAL",
+          caratula: null,
+          agenteId,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "No se pudo asignar el agente.");
+      }
+      await cargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error inesperado.");
     }
   }
 
@@ -575,7 +604,21 @@ export default function PolizasManager({ soloLectura = false }: Props) {
                     </td>
                     {!soloLectura && (
                       <td className="px-4 py-3 text-slate-600">
-                        {nombreAgente(p.agenteId)}
+                        <select
+                          aria-label={`Agente de la póliza ${p.numeroPoliza}`}
+                          value={p.agenteId ?? ""}
+                          onChange={(e) =>
+                            asignarAgente(p, e.target.value ? Number(e.target.value) : null)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="">Sin agente</option>
+                          {agentes.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.nombre}
+                            </option>
+                          ))}
+                        </select>
                       </td>
                     )}
                     {!soloLectura && (
