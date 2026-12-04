@@ -514,11 +514,12 @@ export async function prepararCotizacionHdi(
   descuento: number,
   claveHdi: string,
   aseguradoraId = "hdi",
+  inicioVigencia?: string,
 ): Promise<CotizacionPreparadaHdi> {
   const cfg = getHdiConfig();
   const vehiculo = parsearClaveHdi(claveHdi);
   if (!vehiculo) throw new HdiError(`Clave HDI inválida: ${claveHdi}.`);
-  const inicio = new Date();
+  const inicio = inicioVigencia ? new Date(`${inicioVigencia}T12:00:00Z`) : new Date();
   const fin = new Date(inicio);
   fin.setFullYear(fin.getFullYear() + 1);
 

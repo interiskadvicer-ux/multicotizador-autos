@@ -444,6 +444,10 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
 
   async function abrirEmisionHdi() {
     if (emitiendo) return;
+    if (vigenciaInicio < new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })) {
+      setError("Para emitir en la aseguradora, el inicio de vigencia no puede ser anterior a hoy.");
+      return;
+    }
     const cotId = await guardar("GUARDADA");
     if (cotId) setHdiCotId(cotId);
   }
@@ -884,7 +888,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                     <button
                       type="button"
                       onClick={abrirEmisionHdi}
-                      disabled={guardando || emitiendo || hdiCotId !== null}
+                      disabled={guardando || emitiendo || hdiCotId !== null || !vigenciaInicio}
                       className={btnPrimario}
                     >
                       Emitir en HDI
@@ -928,6 +932,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                   request={ultimaSolicitud}
                   resultado={elegido}
                   cotizacionId={hdiCotId}
+                  inicioVigencia={vigenciaInicio}
                   inicial={{ contratante, vehiculo }}
                   onCerrar={() => setHdiCotId(null)}
                   onEmitida={(p) => {

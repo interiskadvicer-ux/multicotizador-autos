@@ -81,6 +81,8 @@ export interface EmisionHdi {
   unidad: { numeroSerie: string; numeroMotor?: string; placas?: string };
   medioPago: MedioPagoHdi;
   tarjeta?: TarjetaHdi;
+  // AAAA-MM-DD; si falta, la vigencia inicia hoy.
+  inicioVigencia?: string;
 }
 
 export interface PagoHdi {
@@ -297,12 +299,15 @@ export async function guardarCotizacionHdi(
   request: CotizacionRequest,
   descuento: number,
   claveHdi: string,
+  inicioVigencia?: string,
 ) {
   const cfg = getHdiConfig();
   const { solicitud, paquete } = await prepararCotizacionHdi(
     request,
     descuento,
     claveHdi,
+    "hdi",
+    inicioVigencia,
   );
   const ajuste = paquete.porcentajeAjuste || descuento;
   const paqueteXml = xmlPaqueteConCambios(
@@ -351,7 +356,7 @@ export async function emitirHdi(
   const agencia = cfg.agencia.padStart(5, "0");
   try {
     const { cotizacion, solicitud, paquete, ajuste } =
-      await guardarCotizacionHdi(request, descuento, claveHdi);
+      await guardarCotizacionHdi(request, descuento, claveHdi, e.inicioVigencia);
 
     const ubicacion = await ubicacionHdi(e.contratante.cp);
     const emitida = await llamarHdi(

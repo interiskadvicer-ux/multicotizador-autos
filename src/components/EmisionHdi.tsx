@@ -30,6 +30,7 @@ interface Props {
   cotizacionId?: number;
   inicial?: { contratante: Contratante; vehiculo: DetalleVehiculo };
   onEmitida?: (poliza: PolizaHdi) => void;
+  inicioVigencia?: string;
 }
 
 function descargarPdf(base64: string, nombre: string) {
@@ -51,6 +52,7 @@ export default function EmisionHdi({
   cotizacionId,
   inicial,
   onEmitida,
+  inicioVigencia,
 }: Props) {
   const ini = inicial?.contratante;
   const [primerNombre = "", ...otrosNombres] = (ini?.nombres ?? "").trim().split(/\s+/);
@@ -152,6 +154,7 @@ export default function EmisionHdi({
         medioPago === "SIN_PAGO"
           ? undefined
           : { ...tarjeta, numero: tarjeta.numero.replace(/\D/g, "") },
+      inicioVigencia,
     };
     try {
       const r = await fetch("/api/hdi/emision", {

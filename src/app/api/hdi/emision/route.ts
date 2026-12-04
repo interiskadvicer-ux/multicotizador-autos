@@ -123,8 +123,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Cotización de HDI no encontrada." }, { status: 404 });
     if (cot.estado === "EMITIDA" || cot.estado === "CANCELADA")
       return NextResponse.json({ error: "La cotización ya no se puede emitir." }, { status: 409 });
+    const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+    const inicio = body.emision.inicioVigencia || hoy;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || inicio < hoy)
+      return NextResponse.json(
+        { error: "El inicio de vigencia no puede ser anterior a hoy." },
+        { status: 422 },
+      );
     const request = { ...cot.request, paquete: cot.seleccion.paquete, paquetes: undefined };
-    const res = await emitir(sesion, request, body.emision);
+    const res = await emitir(sesion, request, { ...body.emision, inicioVigencia: inicio });
     if (!res.ok) return res;
     const poliza = (await res.clone().json()) as PolizaHdi;
     let caratula: string | null = null;
@@ -133,7 +140,6 @@ export async function POST(req: Request) {
     } catch {
       caratula = null;
     }
-    const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
     const e = body.emision;
     const emitida = {
       ...cot,
@@ -148,7 +154,7 @@ export async function POST(req: Request) {
     const polizaId = emitirCotizacion(
       emitida,
       poliza.poliza,
-      hoy,
+      inicio,
       `Emitida en HDI · cotización HDI ${poliza.cotizacion}${poliza.pago ? ` · pago ${poliza.pago.resultado} folio ${poliza.pago.folio}` : " · efectivo"}`,
       sesion.id,
       caratula,
