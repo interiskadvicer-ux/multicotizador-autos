@@ -9,6 +9,7 @@ import { HdiNoConfigurado } from "@/lib/hdi/client";
 import { emisionHabilitada } from "@/lib/hdi/config";
 import { conEmisionExclusiva, emitirCotizacion, obtenerCotizacion } from "@/lib/cotizaciones";
 import { guardarCaratula } from "@/lib/polizas";
+import { registrarPago } from "@/lib/pagos";
 import {
   CONDUCTO_HDI,
   catalogosEmisionHdi,
@@ -153,6 +154,20 @@ export async function POST(req: Request) {
       caratula,
       { primaTotal: poliza.primaTotal },
     );
+    if (poliza.pago) {
+      const importe = Number(poliza.pago.importe.replace(/[^\d.]/g, ""));
+      registrarPago(
+        {
+          polizaId,
+          fechaPago: hoy,
+          monto: importe > 0 ? importe : poliza.primaTotal,
+          referencia: poliza.pago.folio,
+          recibo: poliza.pago.recibo,
+          notas: `Cobro con tarjeta en HDI (${poliza.pago.tarjeta})`,
+        },
+        sesion.id,
+      );
+    }
     registrarActividad(
       sesion,
       "COTIZACION_EMITIDA",
