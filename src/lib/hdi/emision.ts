@@ -290,7 +290,7 @@ function leerPago(xml: string): PagoHdi | undefined {
     folio: valor(r, "FolioTransaccion"),
     importe: valor(r, "Importe"),
     recibo: valor(r, "NoRecibo"),
-    tarjeta: `${valor(r, "TipoTarjeta")} ${valor(r, "NumeroTarjeta")}`.trim(),
+    tarjeta: `${valor(r, "TipoTarjeta")} ${valor(r, "NumeroTarjeta").replace(/\D/g, "").slice(-4).replace(/^(?=\d)/, "****")}`.trim(),
   };
 }
 
