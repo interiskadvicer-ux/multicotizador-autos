@@ -133,8 +133,19 @@ export async function POST(req: Request) {
       caratula = null;
     }
     const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+    const e = body.emision;
+    const emitida = {
+      ...cot,
+      contratante: cot.contratante && {
+        ...cot.contratante,
+        nombre: [e.contratante.nombre, e.contratante.segundoNombre, e.contratante.apellidoPaterno, e.contratante.apellidoMaterno]
+          .filter((x) => x?.trim())
+          .join(" "),
+      },
+      detalleVehiculo: cot.detalleVehiculo && { ...cot.detalleVehiculo, serie: e.unidad.numeroSerie },
+    };
     const polizaId = emitirCotizacion(
-      cot,
+      emitida,
       poliza.poliza,
       hoy,
       `Emitida en HDI · cotización HDI ${poliza.cotizacion}${poliza.pago ? ` · pago ${poliza.pago.resultado} folio ${poliza.pago.folio}` : " · efectivo"}`,
