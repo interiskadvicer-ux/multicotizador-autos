@@ -10,6 +10,7 @@ import type {
   UbicacionHdi,
 } from "@/lib/hdi/emision";
 import { formatMXN } from "@/lib/format";
+import type { Contratante, DetalleVehiculo } from "@/lib/cotizaciones";
 
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200";
@@ -18,13 +19,17 @@ const labelCls = "mb-1 block text-xs font-medium text-slate-600";
 const MEDIOS: { value: MedioPagoHdi; label: string }[] = [
   { value: "CREDITO", label: "Tarjeta de crédito (pago en línea)" },
   { value: "DEBITO", label: "Tarjeta de débito (pago en línea)" },
-  { value: "SIN_PAGO", label: "Emitir sin pago en línea" },
+  { value: "SIN_PAGO", label: "Efectivo (recibo por pagar en HDI)" },
 ];
 
 interface Props {
   request: CotizacionRequest;
   resultado: CotizacionResultado;
   onCerrar: () => void;
+  // Cotización guardada del portal: al emitir, la póliza se registra en Pólizas.
+  cotizacionId?: number;
+  inicial?: { contratante: Contratante; vehiculo: DetalleVehiculo };
+  onEmitida?: (poliza: PolizaHdi) => void;
 }
 
 function descargarPdf(base64: string, nombre: string) {
@@ -39,7 +44,16 @@ function descargarPdf(base64: string, nombre: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function EmisionHdi({ request, resultado, onCerrar }: Props) {
+export default function EmisionHdi({
+  request,
+  resultado,
+  onCerrar,
+  cotizacionId,
+  inicial,
+  onEmitida,
+}: Props) {
+  const ini = inicial?.contratante;
+  const [primerNombre = "", ...otrosNombres] = (ini?.nombres ?? "").trim().split(/\s+/);
   const [catalogos, setCatalogos] = useState<CatalogosEmisionHdi | null>(null);
   const [ubicacion, setUbicacion] = useState<UbicacionHdi | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,28 +61,28 @@ export default function EmisionHdi({ request, resultado, onCerrar }: Props) {
   const [poliza, setPoliza] = useState<PolizaHdi | null>(null);
 
   const [c, setC] = useState({
-    nombre: "",
-    segundoNombre: "",
-    apellidoPaterno: "",
-    apellidoMaterno: "",
-    rfc: "",
-    fechaNacimiento: request.conductor.fechaNacimiento,
-    sexo: request.conductor.genero,
+    nombre: primerNombre,
+    segundoNombre: otrosNombres.join(" "),
+    apellidoPaterno: ini?.apellidoPaterno ?? "",
+    apellidoMaterno: ini?.apellidoMaterno ?? "",
+    rfc: ini?.rfc ?? "",
+    fechaNacimiento: ini?.fechaNacimiento || request.conductor.fechaNacimiento,
+    sexo: ini?.genero === "M" ? "F" : ini?.genero === "H" ? "M" : request.conductor.genero,
     estadoCivil: "",
     ocupacion: "",
-    email: request.conductor.email ?? "",
-    telefono: request.conductor.telefono ?? "",
-    calle: "",
-    numeroExterior: "",
-    numeroInterior: "",
-    cp: request.conductor.cp || request.vehiculo.cp,
-    colonia: "",
+    email: ini?.email || request.conductor.email || "",
+    telefono: ini?.celular || ini?.telefono || request.conductor.telefono || "",
+    calle: ini?.calle ?? "",
+    numeroExterior: ini?.numExterior ?? "",
+    numeroInterior: ini?.numInterior ?? "",
+    cp: ini?.cp || request.conductor.cp || request.vehiculo.cp,
+    colonia: ini?.colonia ?? "",
   });
   const [regimenFiscal, setRegimenFiscal] = useState("");
   const [unidad, setUnidad] = useState({
-    numeroSerie: "",
-    numeroMotor: "",
-    placas: "",
+    numeroSerie: inicial?.vehiculo.serie ?? "",
+    numeroMotor: inicial?.vehiculo.motor ?? "",
+    placas: inicial?.vehiculo.placas ?? "",
   });
   const [medioPago, setMedioPago] = useState<MedioPagoHdi>("CREDITO");
   const [tarjeta, setTarjeta] = useState({
@@ -150,11 +164,13 @@ export default function EmisionHdi({ request, resultado, onCerrar }: Props) {
             paquetes: undefined,
           },
           emision,
+          cotizacionId,
         }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error ?? "HDI no emitió la póliza.");
       setPoliza(data);
+      onEmitida?.(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "HDI no emitió la póliza.");
     } finally {

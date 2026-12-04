@@ -22,6 +22,8 @@ import type { UbicacionCp } from "@/lib/sepomex";
 import DatosArt492 from "@/components/DatosArt492";
 import DatosGs from "@/components/DatosGs";
 import DatosElPotosi from "@/components/DatosElPotosi";
+import EmisionHdi from "@/components/EmisionHdi";
+import { emisionHabilitada as emisionHdiHabilitada } from "@/lib/hdi/config";
 
 const PASOS = ["Datos y coberturas", "Comparativo", "Contratante", "Vehículo", "Resumen"];
 
@@ -155,6 +157,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
     new Date().toLocaleDateString("en-CA"),
   );
   const [emitiendo, setEmitiendo] = useState(false);
+  const [hdiCotId, setHdiCotId] = useState<number | null>(null);
   const [numeroPoliza, setNumeroPoliza] = useState("");
   const [ligas, setLigas] = useState<{ etiqueta: string; url: string }[]>([]);
 
@@ -431,6 +434,19 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
           (r) => r.aseguradoraId === seleccion.aseguradoraId && r.paquete === seleccion.paquete,
         )
       : undefined;
+
+  const emiteHdi =
+    esAdmin &&
+    seleccion?.aseguradoraId === "hdi" &&
+    emisionHdiHabilitada() &&
+    elegido?.status === "success" &&
+    elegido.origen === "real";
+
+  async function abrirEmisionHdi() {
+    if (emitiendo) return;
+    const cotId = await guardar("GUARDADA");
+    if (cotId) setHdiCotId(cotId);
+  }
 
   const accionesGuardar = (
     <button
@@ -864,7 +880,17 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                   >
                     Registrar póliza
                   </button>
-                  {!emisionDirecta && (
+                  {emiteHdi && (
+                    <button
+                      type="button"
+                      onClick={abrirEmisionHdi}
+                      disabled={guardando || emitiendo || hdiCotId !== null}
+                      className={btnPrimario}
+                    >
+                      Emitir en HDI
+                    </button>
+                  )}
+                  {!emisionDirecta && !emiteHdi && (
                     <button
                       type="button"
                       onClick={() => guardar("EMISION_SOLICITADA")}
@@ -896,6 +922,21 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                 </button>
               )}
             </div>
+            {hdiCotId !== null && elegido && ultimaSolicitud && (
+              <div className="mt-4">
+                <EmisionHdi
+                  request={ultimaSolicitud}
+                  resultado={elegido}
+                  cotizacionId={hdiCotId}
+                  inicial={{ contratante, vehiculo }}
+                  onCerrar={() => setHdiCotId(null)}
+                  onEmitida={(p) => {
+                    setEstado("EMITIDA");
+                    setAviso(`HDI emitió la póliza ${p.poliza}. Ya está registrada en Pólizas.`);
+                  }}
+                />
+              </div>
+            )}
           </div>
         </section>
       )}

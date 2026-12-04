@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
 import type { CotizacionRequest } from "@/domain/types";
 import { requireApiSesion } from "@/lib/api-auth";
+import type { SesionUsuario } from "@/domain/admin";
 import { registrarActividad } from "@/lib/activity";
 import { resolverDescuento } from "@/insurers/base";
 import { hdi } from "@/insurers/hdi";
 import { HdiNoConfigurado } from "@/lib/hdi/client";
 import { emisionHabilitada } from "@/lib/hdi/config";
+import { conEmisionExclusiva, emitirCotizacion, obtenerCotizacion } from "@/lib/cotizaciones";
+import { guardarCaratula } from "@/lib/polizas";
 import {
   CONDUCTO_HDI,
   catalogosEmisionHdi,
   emitirHdi,
   ubicacionHdi,
   type EmisionHdi,
+  type PolizaHdi,
 } from "@/lib/hdi/emision";
 
 const ROLES = ["ADMIN", "POLIZAS"] as const;
@@ -108,7 +112,54 @@ export async function POST(req: Request) {
       { error: "Faltan datos requeridos para emitir con HDI." },
       { status: 422 },
     );
-  const { request, emision } = body;
+  const cotizacionId = Number((body as { cotizacionId?: unknown }).cotizacionId);
+  if (!cotizacionId) return emitir(sesion, body.request, body.emision);
+  if (sesion.rol !== "ADMIN")
+    return NextResponse.json({ error: "Solo un administrador emite desde la cotización." }, { status: 403 });
+  const respuesta = await conEmisionExclusiva(cotizacionId, async () => {
+    const cot = obtenerCotizacion(cotizacionId);
+    if (!cot || cot.seleccion?.aseguradoraId !== "hdi")
+      return NextResponse.json({ error: "Cotización de HDI no encontrada." }, { status: 404 });
+    if (cot.estado === "EMITIDA" || cot.estado === "CANCELADA")
+      return NextResponse.json({ error: "La cotización ya no se puede emitir." }, { status: 409 });
+    const request = { ...cot.request, paquete: cot.seleccion.paquete, paquetes: undefined };
+    const res = await emitir(sesion, request, body.emision);
+    if (!res.ok) return res;
+    const poliza = (await res.clone().json()) as PolizaHdi;
+    let caratula: string | null = null;
+    try {
+      caratula = poliza.pdfBase64 ? guardarCaratula(Buffer.from(poliza.pdfBase64, "base64")) : null;
+    } catch {
+      caratula = null;
+    }
+    const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+    const polizaId = emitirCotizacion(
+      cot,
+      poliza.poliza,
+      hoy,
+      `Emitida en HDI · cotización HDI ${poliza.cotizacion}${poliza.pago ? ` · pago ${poliza.pago.resultado} folio ${poliza.pago.folio}` : " · efectivo"}`,
+      sesion.id,
+      caratula,
+      { primaTotal: poliza.primaTotal },
+    );
+    registrarActividad(
+      sesion,
+      "COTIZACION_EMITIDA",
+      `Cotización #${cot.id} → póliza HDI ${poliza.poliza} (registro #${polizaId})`,
+    );
+    return res;
+  });
+  return (
+    respuesta ??
+    NextResponse.json({ error: "La cotización ya se está emitiendo." }, { status: 409 })
+  );
+}
+
+async function emitir(
+  sesion: SesionUsuario,
+  request: CotizacionRequest,
+  emision: EmisionHdi,
+) {
   const descuento = resolverDescuento(request, hdi.id, hdi.descuentoDefault);
   try {
     const poliza = await emitirHdi(
