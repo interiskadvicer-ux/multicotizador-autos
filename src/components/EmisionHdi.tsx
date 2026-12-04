@@ -492,7 +492,7 @@ export default function EmisionHdi({
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={enviando || !catalogos || !ubicacion}
+          disabled={enviando || !catalogos || !ubicacion || (cotizacionId !== undefined && !inicioVigencia)}
           className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           {enviando

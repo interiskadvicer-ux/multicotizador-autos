@@ -124,10 +124,10 @@ export async function POST(req: Request) {
     if (cot.estado === "EMITIDA" || cot.estado === "CANCELADA")
       return NextResponse.json({ error: "La cotización ya no se puede emitir." }, { status: 409 });
     const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-    const inicio = body.emision.inicioVigencia || hoy;
+    const inicio = body.emision.inicioVigencia ?? "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || inicio < hoy)
       return NextResponse.json(
-        { error: "El inicio de vigencia no puede ser anterior a hoy." },
+        { error: "Elige un inicio de vigencia de hoy en adelante." },
         { status: 422 },
       );
     const request = { ...cot.request, paquete: cot.seleccion.paquete, paquetes: undefined };
