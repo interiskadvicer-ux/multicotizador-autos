@@ -8,6 +8,7 @@ import { db, directorioArchivos } from "@/lib/db";
 import type { ResultadoFuente } from "@/domain/cobranza";
 import { sincronizarAfirme } from "./afirme";
 import { sincronizarHdi } from "./hdi";
+import { sincronizarGs } from "./gs";
 import { armarReporte, excelReporte, resumenTexto, type ReporteCobranza } from "./reporte";
 import { correoConfigurado, enviarReporte } from "./correo";
 
@@ -34,7 +35,7 @@ export const FUENTES: Fuente[] = [
   pendiente("Banorte", SIN_PORTAL),
   pendiente("El Potosí", SIN_PORTAL),
   sincronizarHdi,
-  pendiente("General de Seguros", SIN_PORTAL),
+  sincronizarGs,
 ];
 
 // Fecha (yyyy-mm-dd) en la zona horaria del negocio.
