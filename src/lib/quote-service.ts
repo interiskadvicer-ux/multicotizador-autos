@@ -1,4 +1,5 @@
 import {
+  type TipoValor,
   PAQUETES_ESTANDAR,
   TIPO_VALOR_LABEL,
   tipoValorDe,
@@ -53,6 +54,21 @@ function withTimeout(
 }
 
 // Consulta todas las aseguradoras en paralelo. Una falla no tumba al resto.
+// Varias aseguradoras etiquetan daños y robo como "Valor comercial" sin
+// importar la base cotizada; se muestra la que se pidió.
+function conEtiquetaTipoValor(r: CotizacionResultado, tipo: TipoValor): CotizacionResultado {
+  if (tipo === "COMERCIAL") return r;
+  const etiqueta = TIPO_VALOR_LABEL[tipo];
+  return {
+    ...r,
+    coberturas: r.coberturas.map((c) =>
+      c.sumaAsegurada && /^valor comercial/i.test(c.sumaAsegurada)
+        ? { ...c, sumaAsegurada: c.sumaAsegurada.replace(/^valor comercial/i, etiqueta) }
+        : c,
+    ),
+  };
+}
+
 export async function cotizarTodas(
   request: CotizacionRequest,
 ): Promise<CotizacionResultado[]> {
@@ -88,14 +104,17 @@ export async function cotizarTodas(
         };
       }
       try {
-        return sinPrimaSimulada(
-          await withTimeout(
-            adapter.id,
-            adapter.nombre,
-            request.paquete,
-            adapter.cotizar(request),
-            adapter.timeoutMs ?? TIMEOUT_MS,
+        return conEtiquetaTipoValor(
+          sinPrimaSimulada(
+            await withTimeout(
+              adapter.id,
+              adapter.nombre,
+              request.paquete,
+              adapter.cotizar(request),
+              adapter.timeoutMs ?? TIMEOUT_MS,
+            ),
           ),
+          tipoValor,
         );
       } catch (err) {
         return {
