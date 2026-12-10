@@ -9,6 +9,7 @@ import type { ResultadoFuente } from "@/domain/cobranza";
 import { sincronizarAfirme } from "./afirme";
 import { sincronizarHdi } from "./hdi";
 import { sincronizarGs } from "./gs";
+import { sincronizarBanorte } from "./banorte";
 import { armarReporte, excelReporte, resumenTexto, type ReporteCobranza } from "./reporte";
 import { correoConfigurado, enviarReporte } from "./correo";
 
@@ -32,7 +33,7 @@ export const FUENTES: Fuente[] = [
   sincronizarAfirme,
   pendiente("Zurich", "Conector WSInfoRecibosPago pendiente (falta el manual del servicio)."),
   pendiente("Quálitas", SIN_PORTAL),
-  pendiente("Banorte", SIN_PORTAL),
+  sincronizarBanorte,
   pendiente("El Potosí", SIN_PORTAL),
   sincronizarHdi,
   sincronizarGs,
