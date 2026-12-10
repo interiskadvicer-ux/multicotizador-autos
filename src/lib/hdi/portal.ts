@@ -39,6 +39,16 @@ export function portalHdiConfigurado(): boolean {
   return Boolean(process.env.HDI_PORTAL_USUARIO && process.env.HDI_PORTAL_PASSWORD);
 }
 
+// Sin estos encabezados de navegador, CloudFront responde 403 al login.
+const ENCABEZADOS = {
+  "content-type": "application/json",
+  accept: "application/json, text/plain, */*",
+  origin: BASE.slice(0, -1),
+  referer: BASE,
+  "user-agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+};
+
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Respuesta<T> {
@@ -57,7 +67,7 @@ export class PortalHdi {
     const usuario = process.env.HDI_PORTAL_USUARIO ?? "";
     const r = await fetch(BASE + "services/auth/login", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: ENCABEZADOS,
       body: JSON.stringify({
         usuario,
         usuarioPwd: process.env.HDI_PORTAL_PASSWORD ?? "",
@@ -66,11 +76,16 @@ export class PortalHdi {
       }),
     });
     const j = (await r.json().catch(() => null)) as
-      | { data?: { Token?: { token?: string; mensaje?: string } }; message?: string }
+      | {
+          data?: { Token?: { token?: string; mensaje?: string }; Mensaje?: string; Objeto?: unknown };
+          message?: string;
+        }
       | null;
     const token = j?.data?.Token?.token;
     if (!token) {
-      throw new Error(`El portal HDI rechazó el acceso: ${j?.data?.Token?.mensaje || j?.message || r.status}`);
+      const objeto = typeof j?.data?.Objeto === "string" ? j.data.Objeto : "";
+      const motivo = j?.data?.Token?.mensaje || objeto || j?.data?.Mensaje || j?.message || `HTTP ${r.status}`;
+      throw new Error(`El portal HDI rechazó el acceso: ${motivo}`);
     }
     const portal = new PortalHdi(token, usuario, "");
     const agente = await portal.llamar<{ AgeId?: string }>("services4/Proxy/GetAgentsByPromoter", {
@@ -83,7 +98,7 @@ export class PortalHdi {
   private async llamar<T>(ruta: string, cuerpo: Record<string, unknown>): Promise<T | undefined> {
     const r = await fetch(BASE + ruta, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
+      headers: { ...ENCABEZADOS, authorization: `Bearer ${this.token}` },
       body: JSON.stringify(cuerpo),
     });
     if (!r.ok) throw new Error(`Portal HDI ${ruta}: HTTP ${r.status}`);
