@@ -21,6 +21,7 @@ export const zurich: InsurerAdapter = {
   id: "zurich",
   nombre: "Zurich",
   descuentoDefault: 35,
+  tiposValor: ["COMERCIAL", "FACTURA"],
   // Detalle de clave + solicitud + hasta dos recotizaciones encadenadas.
   timeoutMs: 60_000,
   paquetes: ["AMPLIA_PLUS", "AMPLIA", "LIMITADA", "RC"],

@@ -2,7 +2,8 @@
 // Flujo: resolver vehículo (idEstilo → línea/marca) → ubicación por CP →
 // paquete disponible para el vehículo → cotizar con y sin descuento.
 
-import { paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
+import { claveTipoValor, montoTipoValor,
+  paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
 import type {
   Cobertura,
   CotizacionRequest,
@@ -33,8 +34,7 @@ const PAQUETE_AFIRME: Record<PaqueteEstandar, RegExp> = {
   RC: /\bRC\b|RESPONSABILIDAD CIVIL/i,
 };
 
-// Suma asegurada a valor comercial.
-const TIPO_VALOR_COMERCIAL = "11";
+const TIPO_VALOR_AFIRME = { COMERCIAL: "11", FACTURA: "13", CONVENIDO: "14" } as const;
 const TIPO_INDEMNIZACION = 2;
 
 // Prefijo de la cobertura de Afirme -> nombre homologado del multicotizador.
@@ -324,7 +324,10 @@ function cuerpoCotizacion(
       unidadSalvamento: "NO",
       beneficiarioPreferente: "NO",
       tipoIndemnizacion: TIPO_INDEMNIZACION,
-      tipoValor: TIPO_VALOR_COMERCIAL,
+      tipoValor: claveTipoValor("Afirme", request.vehiculo, TIPO_VALOR_AFIRME),
+      ...(montoTipoValor(request.vehiculo)
+        ? { sumaAsegurada: montoTipoValor(request.vehiculo).toFixed(2) }
+        : {}),
     },
     paquete: {
       idPaquete,

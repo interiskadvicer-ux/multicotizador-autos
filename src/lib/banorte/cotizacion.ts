@@ -3,12 +3,14 @@
 // discrecionales disponibles; para aplicar un descuento se requiere un
 // recálculo con `auto/recalcular/cotizacion`.
 
-import type {
-  Cobertura,
-  CotizacionRequest,
-  CotizacionResultado,
-  DesglosePrima,
-  Paquete,
+import {
+  montoTipoValor,
+  tipoValorDe,
+  type Cobertura,
+  type CotizacionRequest,
+  type CotizacionResultado,
+  type DesglosePrima,
+  type Paquete,
 } from "@/domain/types";
 import { masCercano } from "@/lib/coberturas";
 import { credencialesConfiguradas, getBanorteConfig } from "./config";
@@ -105,10 +107,59 @@ interface Respuesta {
   indice: number;
 }
 
-// Cuestionario mínimo requerido por el producto de Autos Residentes.
-function respuestas(request: CotizacionRequest): Respuesta[] {
+interface PreguntaBanorte {
+  indice: number;
+  enunciado: string;
+  valores?: Array<{ valor: string; etiqueta?: string }>;
+}
+
+// Banorte solo ofrece valor factura en algunos vehículos (p. ej. autos del
+// año) y cambia el índice de la pregunta, así que se consulta su cuestionario.
+async function respuestasTipoValor(
+  request: CotizacionRequest,
+  claveBanorte: string,
+): Promise<Respuesta[]> {
+  const tipo = tipoValorDe(request.vehiculo);
+  if (tipo === "COMERCIAL") {
+    return [{ enunciado: "TIPO VALOR VEHICULO", valor: "1", indice: 41 }];
+  }
+  if (tipo !== "FACTURA") throw new BanorteError("Banorte no cotiza a valor convenido.");
+  const cfg = getBanorteConfig();
+  const data = await llamarBanorte<{ datosComplementarios?: PreguntaBanorte[] }>({
+    metodo: "POST",
+    ruta: "/auto/complementarios",
+    body: {
+      nombreProducto: cfg.nombreProducto,
+      claveIntermediario: cfg.claveIntermediario,
+      nombreCategoria: cfg.nombreCategoria,
+      codigoPostal: request.vehiculo.cp,
+      municipio: "",
+      estado: "",
+      claveBanorte,
+      anio: String(request.vehiculo.anio),
+      nombreUso: "PARTICULAR",
+      nombreServicio: "PARTICULAR",
+    },
+  });
+  const preguntas = data.datosComplementarios ?? [];
+  const tipoValor = preguntas.find((q) => q.enunciado.trim() === "TIPO VALOR VEHICULO");
+  const factura = tipoValor?.valores?.find((o) => /FACTURA/i.test(o.etiqueta ?? ""));
+  if (!tipoValor || !factura) {
+    throw new BanorteError("Banorte no ofrece valor factura para este vehículo.");
+  }
+  const monto = String(montoTipoValor(request.vehiculo));
   return [
-    { enunciado: "TIPO VALOR VEHICULO", valor: "1", indice: 41 },
+    { enunciado: "TIPO VALOR VEHICULO", valor: factura.valor, indice: tipoValor.indice },
+    ...preguntas
+      .filter((q) => q.enunciado.trim() === "VALOR DE VEHICULO")
+      .map((q) => ({ enunciado: "VALOR DE VEHICULO", valor: monto, indice: q.indice })),
+  ];
+}
+
+// Cuestionario mínimo requerido por el producto de Autos Residentes.
+function respuestas(request: CotizacionRequest, tipoValor: Respuesta[]): Respuesta[] {
+  return [
+    ...tipoValor,
     {
       enunciado: "INDIQUE EL SEXO DEL ASEGURADO",
       valor: request.conductor.genero === "F" ? "FEMENINO" : "MASCULINO",
@@ -130,6 +181,7 @@ function respuestas(request: CotizacionRequest): Respuesta[] {
 function cuerpoBase(
   request: CotizacionRequest,
   claveBanorte: string,
+  tipoValor: Respuesta[],
 ): Record<string, unknown> {
   const cfg = getBanorteConfig();
   return {
@@ -143,7 +195,7 @@ function cuerpoBase(
     anio: String(request.vehiculo.anio),
     nombreUso: "PARTICULAR",
     nombreServicio: "PARTICULAR",
-    respuestas: respuestas(request),
+    respuestas: respuestas(request, tipoValor),
     nombrePaquete: PAQUETE_A_BANORTE[request.paquete],
   };
 }
@@ -326,7 +378,16 @@ export async function cotizarBanorteReal(
     };
   }
 
-  const cuerpo = cuerpoBase(request, claveBanorte);
+  let cuerpo: Record<string, unknown>;
+  try {
+    cuerpo = cuerpoBase(request, claveBanorte, await respuestasTipoValor(request, claveBanorte));
+  } catch (err) {
+    return {
+      ...base,
+      status: "error",
+      error: err instanceof Error ? err.message : "Banorte no respondió el cuestionario.",
+    };
+  }
 
   let poliza: PolizaBanorte;
   try {

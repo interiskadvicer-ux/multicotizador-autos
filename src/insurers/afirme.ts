@@ -21,6 +21,7 @@ export const afirme: InsurerAdapter = {
   id: "afirme",
   nombre: "Afirme Seguros",
   descuentoDefault: 25,
+  tiposValor: ["COMERCIAL", "FACTURA"],
   // Catálogo + ubicación + paquetes + dos cotizaciones (con y sin descuento).
   timeoutMs: 45_000,
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {

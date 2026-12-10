@@ -2,7 +2,7 @@
 // Una sola llamada devuelve todos los paquetes con sus formas de pago (y a veces
 // sus coberturas); se cotiza con y sin descuento para mostrar la prima de lista.
 
-import type { Paquete } from "@/domain/types";
+import { claveTipoValor, montoTipoValor, type Paquete } from "@/domain/types";
 import type {
   Cobertura,
   CoberturasPersonalizadas,
@@ -178,8 +178,19 @@ export async function generarCotizacion(
     configuracionPaquete(request.coberturasPersonalizadas) +
     xmlCampos([
       ["tipoServicio", TIPO_SERVICIO[vehiculo.uso]],
-      ["tipoValor", "VALOR_COMERCIAL"],
+      [
+        "tipoValor",
+        claveTipoValor("General de Seguros", vehiculo, {
+          COMERCIAL: "VALOR_COMERCIAL",
+          FACTURA: "VALOR_FACTURA",
+          CONVENIDO: "VALOR_CONVENIDO",
+        }),
+      ],
       ["tipoVehiculo", "AUTO_PICKUP"],
+      ...(montoTipoValor(vehiculo) ? ([["valorVehiculo", montoTipoValor(vehiculo)]] as Campos) : []),
+      ...(vehiculo.tipoValor === "FACTURA" && vehiculo.fechaFactura
+        ? ([["fechaFactura", `${vehiculo.fechaFactura}T00:00:00`]] as Campos)
+        : []),
     ]) +
     "</inciso>";
   const xml = await llamarGs(

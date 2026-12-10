@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import type {
-  CoberturasPersonalizadas,
-  CotizacionRequest,
+import {
+  TIPOS_VALOR,
+  type CoberturasPersonalizadas,
+  type CotizacionRequest,
+  type TipoValor,
 } from "@/domain/types";
 import { cotizarPaquetes } from "@/lib/quote-service";
 import { sonAdicionalesValidas } from "@/lib/coberturas-adicionales";
@@ -11,6 +13,24 @@ import { firmarResultados } from "@/lib/firma-cotizacion";
 
 const PAQUETES_VALIDOS = new Set(["AMPLIA_PLUS", "AMPLIA", "LIMITADA", "RC"]);
 const TIPOS_CARGA = new Set(["VACIO", "A", "B"]);
+const VALOR_ASEGURADO = { min: 10_000, max: 20_000_000 };
+
+function esTipoValorValido(v: Record<string, unknown>): boolean {
+  if (v.tipoValor === undefined || v.tipoValor === "COMERCIAL") return true;
+  if (!TIPOS_VALOR.includes(v.tipoValor as TipoValor)) return false;
+  if (
+    v.fechaFactura !== undefined &&
+    (typeof v.fechaFactura !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.fechaFactura))
+  )
+    return false;
+  const monto = v.valorAsegurado;
+  return (
+    typeof monto === "number" &&
+    Number.isFinite(monto) &&
+    monto >= VALOR_ASEGURADO.min &&
+    monto <= VALOR_ASEGURADO.max
+  );
+}
 
 const LIMITES_COBERTURAS: Record<
   keyof CoberturasPersonalizadas,
@@ -58,6 +78,7 @@ function esRequestValido(body: unknown): body is CotizacionRequest {
   const v = b.vehiculo as Record<string, unknown> | undefined;
   const c = b.conductor as Record<string, unknown> | undefined;
   if (!v || !c) return false;
+  if (!esTipoValorValido(v)) return false;
   if (
     v.tipoCarga !== undefined &&
     !(typeof v.tipoCarga === "string" && TIPOS_CARGA.has(v.tipoCarga))

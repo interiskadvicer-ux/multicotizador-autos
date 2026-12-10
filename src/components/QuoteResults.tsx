@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import {
+  TIPO_VALOR_LABEL,
+  montoTipoValor,
+  tipoValorDe,
   OPCIONES_DEDUCIBLE_DM,
   OPCIONES_DEDUCIBLE_RT,
   OPCIONES_GM,
@@ -117,6 +120,15 @@ export default function QuoteResults({
           </h2>
           <span className="text-sm text-slate-500">
             Prima total anual por paquete. Toca una prima para ver el detalle.
+            {request && (
+              <>
+                {" "}Cotizado a {TIPO_VALOR_LABEL[tipoValorDe(request.vehiculo)].toLowerCase()}
+                {montoTipoValor(request.vehiculo)
+                  ? ` de ${formatMXN(montoTipoValor(request.vehiculo))}`
+                  : ""}
+                .
+              </>
+            )}
           </span>
         </div>
         {request && exitosas.length > 0 && (

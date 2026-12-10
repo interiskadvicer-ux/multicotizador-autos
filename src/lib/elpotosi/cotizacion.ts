@@ -6,7 +6,7 @@
 //   3. Cotizar suma las coberturas seleccionadas y devuelve totales, planes de
 //      pago y el folio de cotización.
 
-import { paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
+import { claveTipoValor, montoTipoValor, paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
 import type {
   Cobertura,
   CotizacionRequest,
@@ -29,7 +29,9 @@ const FORMA_PAGO: Record<FormaPago, RegExp | undefined> = {
 };
 
 const TIPO_USO = process.env.EL_POTOSI_TIPO_USO || "22";
-const FORMA_ASEGURAMIENTO = "1"; // valor comercial
+// Catálogo de formas de aseguramiento de El Potosí. El convenido llega hasta
+// el valor comercial + 10% (lo valida El Potosí).
+const FORMA_ASEGURAMIENTO = { COMERCIAL: "1", FACTURA: "2", CONVENIDO: "3" } as const;
 const TIPO_PERSONA = "F";
 const TIPO_CARGA = "Z"; // no aplica
 
@@ -105,6 +107,8 @@ interface Contexto {
   municipio: string;
   edad: number;
   genero: string;
+  formaAseguramiento: string;
+  sumaAsegurada: number;
 }
 
 function parametrosVehiculo(c: Contexto) {
@@ -121,7 +125,7 @@ function parametrosVehiculo(c: Contexto) {
     TipoPersona: TIPO_PERSONA,
     CP: c.cp,
     Genero: c.genero,
-    FormaAseguramiento: FORMA_ASEGURAMIENTO,
+    FormaAseguramiento: c.formaAseguramiento,
   };
 }
 
@@ -133,6 +137,7 @@ function coberturasPaquete(c: Contexto, paquete: string): Promise<CoberturaElPot
       TipoUso: TIPO_USO,
       Edad: c.edad,
       Paquete: paquete,
+      ...(c.sumaAsegurada ? { SumaAsegurada: c.sumaAsegurada } : {}),
     }),
   );
 }
@@ -292,6 +297,8 @@ export async function cotizarElPotosiReal(
       municipio,
       edad: edad(request.conductor.fechaNacimiento),
       genero: request.conductor.genero,
+      formaAseguramiento: claveTipoValor("El Potosí", request.vehiculo, FORMA_ASEGURAMIENTO),
+      sumaAsegurada: montoTipoValor(request.vehiculo),
     };
     const paquete = `${PAQUETE[paqueteEstandar(request.paquete)]}-${getElPotosiConfig().usuario}`;
     // Las marcadas "N" son opcionales del paquete; se contratan las elegidas.

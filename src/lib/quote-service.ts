@@ -1,5 +1,7 @@
 import {
   PAQUETES_ESTANDAR,
+  TIPO_VALOR_LABEL,
+  tipoValorDe,
   type CotizacionRequest,
   type CotizacionResultado,
   type Paquete,
@@ -70,6 +72,19 @@ export async function cotizarTodas(
           coberturas: [],
           noOfrecido: true,
           error: `${adapter.nombre} no ofrece un paquete superior a Amplia.`,
+        };
+      }
+      const tipoValor = tipoValorDe(request.vehiculo);
+      if (!(adapter.tiposValor ?? ["COMERCIAL"]).includes(tipoValor)) {
+        return {
+          aseguradoraId: adapter.id,
+          aseguradora: adapter.nombre,
+          status: "error" as const,
+          paquete: request.paquete,
+          moneda: "MXN" as const,
+          coberturas: [],
+          noOfrecido: true,
+          error: `${adapter.nombre} no cotiza a ${TIPO_VALOR_LABEL[tipoValor].toLowerCase()}.`,
         };
       }
       try {

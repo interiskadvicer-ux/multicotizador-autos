@@ -2,7 +2,7 @@
 // Arma el XML <Movimientos> (TipoMovimiento=2 = cotización), lo envía al web
 // service y mapea la respuesta al modelo del multicotizador.
 
-import { paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
+import { claveTipoValor, montoTipoValor, paqueteEstandar, tipoValorDe, type PaqueteEstandar } from "@/domain/types";
 import type {
   Cobertura,
   CoberturaOpcional,
@@ -82,6 +82,7 @@ function formatSuma(suma: number, tipoSuma: string): string {
     currency: "MXN",
     maximumFractionDigits: 0,
   });
+  if (tipoSuma === "0") return `${monto} (valor convenido)`;
   if (tipoSuma === "1") return `${monto} (valor factura)`;
   if (tipoSuma === "2") return `${monto} (valor comercial)`;
   return monto;
@@ -125,6 +126,7 @@ function parseCoberturas(vehiculoXml: string): Map<string, CoberturaResp> {
 // Construye la lista de coberturas homologada para mostrar/PDF.
 function construirCoberturasDesdeRespuesta(
   coberturas: Map<string, CoberturaResp>,
+  convenido = false,
 ): Cobertura[] {
   return COBERTURAS_ESTANDAR.map(({ no, nombre }) => {
     const c = coberturas.get(no);
@@ -134,7 +136,7 @@ function construirCoberturasDesdeRespuesta(
     return {
       nombre: COBERTURA_QUALITAS[no] ?? nombre,
       incluida: true,
-      sumaAsegurada: formatSuma(c.suma, no === "1" || no === "3" ? c.tipoSuma : ""),
+      sumaAsegurada: formatSuma(c.suma, no === "1" || no === "3" ? (convenido ? "0" : c.tipoSuma) : ""),
       deducible: formatDeducible(c.deducible),
     };
   });
@@ -164,11 +166,16 @@ function adicionalesContratadas(request: CotizacionRequest): string[] {
   return ADICIONALES_QUALITAS.filter((a) => elegir?.has(a.no)).map((a) => a.no);
 }
 
+const TIPO_SUMA_QUALITAS = { COMERCIAL: "0", FACTURA: "1", CONVENIDO: "0" } as const;
+
 export function xmlCoberturasNegocio(request: CotizacionRequest): string {
   const cob = request.coberturasPersonalizadas ?? {};
+  // Anexo 6: tipo de suma de daños materiales y robo total.
+  const tipoSuma = claveTipoValor("Quálitas", request.vehiculo, TIPO_SUMA_QUALITAS);
+  const suma = montoTipoValor(request.vehiculo);
   const valores: Record<string, [number, string, number]> = {
-    "1": [0, "0", cob.deducibleDanosMateriales ?? 5],
-    "3": [0, "0", cob.deducibleRoboTotal ?? 10],
+    "1": [suma, tipoSuma, cob.deducibleDanosMateriales ?? 5],
+    "3": [suma, tipoSuma, cob.deducibleRoboTotal ?? 10],
     "4": [cob.responsabilidadCivil ?? 3_000_000, "0", 0],
     "5": [cob.gastosMedicos ?? 200_000, "0", 0],
     "6": [100_000, "0", 0],
@@ -350,7 +357,10 @@ export async function cotizarQualitasReal(
   const vehiculoXml =
     movimiento.match(/<DatosVehiculo[\s\S]*?<\/DatosVehiculo>/)?.[0] ?? "";
   const coberturasResp = parseCoberturas(vehiculoXml);
-  const coberturas = construirCoberturasDesdeRespuesta(coberturasResp);
+  const coberturas = construirCoberturasDesdeRespuesta(
+    coberturasResp,
+    tipoValorDe(request.vehiculo) === "CONVENIDO",
+  );
   const elegir = adicionalesSolicitadas(request, aseguradoraId);
   const opcionales: CoberturaOpcional[] = elegir
     ? ADICIONALES_QUALITAS.map(({ no, nombre }) => ({

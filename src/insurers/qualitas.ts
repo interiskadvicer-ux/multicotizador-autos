@@ -18,6 +18,7 @@ export const qualitas: InsurerAdapter = {
   id: "qualitas",
   nombre: "Quálitas",
   descuentoDefault: 45,
+  tiposValor: ["COMERCIAL", "FACTURA", "CONVENIDO"],
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {
     const descuento = resolverDescuento(request, this.id, this.descuentoDefault);
     const claveAmis = request.vehiculo.claveAmis?.trim();

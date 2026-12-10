@@ -1,9 +1,12 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import type {
-  CotizacionRequest,
-  CotizacionResultado,
-  Paquete,
+import {
+  TIPO_VALOR_LABEL,
+  montoTipoValor,
+  tipoValorDe,
+  type CotizacionRequest,
+  type CotizacionResultado,
+  type Paquete,
 } from "@/domain/types";
 import { formatMXN } from "./format";
 
@@ -88,6 +91,9 @@ export async function generarPdfCotizacion(
     contacto ? `Contacto: ${contacto}` : null,
     `Vehículo: ${v.marca} ${v.modelo} ${v.anio}${
       v.version ? ` ${v.version}` : ""
+    }`,
+    `Tipo de valor: ${TIPO_VALOR_LABEL[tipoValorDe(v)]}${
+      montoTipoValor(v) ? ` (${formatMXN(montoTipoValor(v))})` : ""
     }`,
     `Uso: ${v.uso === "COMERCIAL" ? "Comercial" : "Particular"}${
       v.uso === "COMERCIAL" && v.tipoCarga && v.tipoCarga !== "VACIO"

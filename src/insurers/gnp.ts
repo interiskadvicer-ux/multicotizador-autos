@@ -19,6 +19,7 @@ export const gnp: InsurerAdapter = {
   nombre: "GNP Seguros",
   // El descuento sale de ceder comisión (máximo 10% en autos y 8% en pick ups).
   descuentoDefault: 10, // pick ups: GNP limita a 8%
+  tiposValor: ["COMERCIAL", "FACTURA"],
   paquetes: ["AMPLIA_PLUS", "AMPLIA", "LIMITADA", "RC"],
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {
     const claveGnp = request.vehiculo.claveGnp?.trim();

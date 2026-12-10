@@ -18,6 +18,7 @@ export const elPotosi: InsurerAdapter = {
   id: "elpotosi",
   nombre: "Seguros El Potosí",
   descuentoDefault: getElPotosiConfig().descuentoDefault,
+  tiposValor: ["COMERCIAL", "FACTURA"],
   // Coberturas del paquete + recálculo de coberturas editadas + cotizar.
   timeoutMs: 60_000,
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {

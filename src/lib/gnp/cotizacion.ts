@@ -2,7 +2,17 @@
 // llamada cotiza todos los paquetes del negocio para el vehículo; las
 // columnas del comparativo comparten esa respuesta.
 
-import type { Cobertura, CotizacionRequest, CotizacionResultado, DesglosePrima, FormaPago, Paquete } from "@/domain/types";
+import {
+  claveTipoValor,
+  montoTipoValor,
+  tipoValorDe,
+  type Cobertura,
+  type CotizacionRequest,
+  type CotizacionResultado,
+  type DesglosePrima,
+  type FormaPago,
+  type Paquete,
+} from "@/domain/types";
 import { parsearClaveGnp, type TipoVehiculoGnp } from "./catalogos";
 import { GnpError, GnpNoConfigurado, bloques, escapeXml, postGnp, valor } from "./client";
 import { credencialesConfiguradas, getGnpConfig } from "./config";
@@ -20,6 +30,21 @@ const NOMBRE_PAQUETE: Record<Paquete, string> = {
 };
 // Claves de cobertura del kit ("COBERTURAS JUEGA Y COMPARA"); las opciones del
 // comparativo están dentro de los valores que GNP admite.
+// Catálogo FORMA_INDEMNIZACION de GNP.
+const FORMA_INDEMNIZACION = { COMERCIAL: "01", FACTURA: "02", CONVENIDO: "03" } as const;
+
+function xmlTipoValor(request: CotizacionRequest): string {
+  const v = request.vehiculo;
+  const forma = claveTipoValor("GNP", v, FORMA_INDEMNIZACION);
+  const monto = montoTipoValor(v);
+  const tipo = tipoValorDe(v);
+  return (
+    `<FORMA_INDEMNIZACION>${forma}</FORMA_INDEMNIZACION>` +
+    `<VALOR_FACTURA>${tipo === "FACTURA" ? monto : ""}</VALOR_FACTURA>` +
+    (tipo === "CONVENIDO" ? `<VALOR_CONVENIDO>${monto}</VALOR_CONVENIDO>` : "")
+  );
+}
+
 function coberturasXml(request: CotizacionRequest, paquete: Paquete): string {
   const c = request.coberturasPersonalizadas;
   if (!c) return "<COBERTURAS/>";
@@ -116,7 +141,7 @@ function solicitudXml(
     `</SOLICITUD><VEHICULO><SUB_RAMO>01</SUB_RAMO><TIPO_VEHICULO>${clave.tipo}</TIPO_VEHICULO>` +
     `<MODELO>${request.vehiculo.anio}</MODELO><ARMADORA>${escapeXml(clave.armadora)}</ARMADORA>` +
     `<CARROCERIA>${escapeXml(clave.carroceria)}</CARROCERIA><VERSION>${escapeXml(clave.version)}</VERSION>` +
-    `<USO>01</USO><FORMA_INDEMNIZACION>01</FORMA_INDEMNIZACION><VALOR_FACTURA></VALOR_FACTURA></VEHICULO>` +
+    `<USO>01</USO>${xmlTipoValor(request)}</VEHICULO>` +
     `<CONTRATANTE><TIPO_PERSONA>F</TIPO_PERSONA><CODIGO_POSTAL>${cp}</CODIGO_POSTAL></CONTRATANTE>` +
     `<CONDUCTOR><FCH_NACIMIENTO>${c.fechaNacimiento.replace(/-/g, "")}</FCH_NACIMIENTO>` +
     `<SEXO>${c.genero === "F" ? "F" : "M"}</SEXO><EDAD>${edad(c.fechaNacimiento)}</EDAD>` +

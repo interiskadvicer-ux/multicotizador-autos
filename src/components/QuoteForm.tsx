@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CotizacionRequest, TipoCarga } from "@/domain/types";
+import {
+  TIPOS_VALOR,
+  TIPO_VALOR_LABEL,
+  type CotizacionRequest,
+  type TipoCarga,
+  type TipoValor,
+} from "@/domain/types";
 import { ANIOS, FORMAS_PAGO, MARCAS, PAQUETES } from "@/domain/catalogs";
 import type { VehiculoQualitas } from "@/lib/qualitas/tarifas";
 import type { VehiculoBanorte } from "@/lib/banorte/catalogos";
@@ -108,7 +114,9 @@ export default function QuoteForm({ onCotizar, cargando }: Props) {
   const [version, setVersion] = useState("");
   const [uso, setUso] = useState<"PARTICULAR" | "COMERCIAL">("PARTICULAR");
   const [tipoCarga, setTipoCarga] = useState<TipoCarga>("VACIO");
-  const [valorFactura, setValorFactura] = useState("");
+  const [tipoValor, setTipoValor] = useState<TipoValor>("COMERCIAL");
+  const [valorAsegurado, setValorAsegurado] = useState("");
+  const [fechaFactura, setFechaFactura] = useState("");
   const [cpVehiculo, setCpVehiculo] = useState("");
   const [claveAmis, setClaveAmis] = useState("");
 
@@ -430,7 +438,10 @@ export default function QuoteForm({ onCotizar, cargando }: Props) {
         version,
         uso,
         tipoCarga: uso === "COMERCIAL" ? tipoCarga : undefined,
-        valorFactura: valorFactura ? Number(valorFactura) : undefined,
+        tipoValor: tipoValor === "COMERCIAL" ? undefined : tipoValor,
+        valorAsegurado:
+          tipoValor !== "COMERCIAL" && valorAsegurado ? Number(valorAsegurado) : undefined,
+        fechaFactura: tipoValor === "FACTURA" && fechaFactura ? fechaFactura : undefined,
         cp: cpVehiculo,
         claveAmis: claveAmis.trim() || undefined,
         claveBanorte: claveBanorte.trim() || undefined,
@@ -594,17 +605,48 @@ export default function QuoteForm({ onCotizar, cargando }: Props) {
             </div>
           )}
           <div>
-            <label className={labelCls}>Valor factura (MXN, opcional)</label>
-            <input
+            <label className={labelCls}>Tipo de valor</label>
+            <select
               className={inputCls}
-              value={valorFactura}
-              onChange={(e) =>
-                setValorFactura(e.target.value.replace(/[^0-9]/g, ""))
-              }
-              inputMode="numeric"
-              placeholder="Se estima si se deja vacío"
-            />
+              value={tipoValor}
+              onChange={(e) => setTipoValor(e.target.value as TipoValor)}
+            >
+              {TIPOS_VALOR.map((t) => (
+                <option key={t} value={t}>
+                  {TIPO_VALOR_LABEL[t]}
+                </option>
+              ))}
+            </select>
           </div>
+          {tipoValor !== "COMERCIAL" && (
+            <div>
+              <label className={labelCls}>{TIPO_VALOR_LABEL[tipoValor]} (MXN)</label>
+              <input
+                className={inputCls}
+                value={valorAsegurado}
+                onChange={(e) =>
+                  setValorAsegurado(e.target.value.replace(/[^0-9]/g, ""))
+                }
+                inputMode="numeric"
+                required
+                pattern="[1-9][0-9]{4,7}"
+                title="Entre $10,000 y $20,000,000"
+                placeholder={tipoValor === "FACTURA" ? "Monto de la factura" : "Monto convenido"}
+              />
+            </div>
+          )}
+          {tipoValor === "FACTURA" && (
+            <div>
+              <label className={labelCls}>Fecha de la factura</label>
+              <input
+                type="date"
+                className={inputCls}
+                value={fechaFactura}
+                onChange={(e) => setFechaFactura(e.target.value)}
+                required
+              />
+            </div>
+          )}
         </div>
 
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-4">

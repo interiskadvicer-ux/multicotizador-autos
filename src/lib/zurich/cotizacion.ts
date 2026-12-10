@@ -4,14 +4,16 @@
 // recotización del paquete elegido con el descuento y las coberturas
 // personalizadas del broker.
 
-import type {
-  Cobertura,
-  CoberturasPersonalizadas,
-  CotizacionRequest,
-  CotizacionResultado,
-  DesglosePrima,
-  FormaPago,
-  Paquete,
+import {
+  claveTipoValor,
+  montoTipoValor,
+  type Cobertura,
+  type CoberturasPersonalizadas,
+  type CotizacionRequest,
+  type CotizacionResultado,
+  type DesglosePrima,
+  type FormaPago,
+  type Paquete,
 } from "@/domain/types";
 import { masCercano } from "@/lib/coberturas";
 import { credencialesConfiguradas, getZurichConfig } from "./config";
@@ -45,7 +47,7 @@ const PAQUETE_ZURICH: Record<Paquete, RegExp> = {
   RC: /\bRC\b|RESPONSABILIDAD CIVIL/i,
 };
 
-const TIPO_VALOR_COMERCIAL = 7;
+const TIPO_VALOR_ZURICH = { COMERCIAL: 7, FACTURA: 3, CONVENIDO: 6 } as const;
 const TIPO_USO: Record<CotizacionRequest["vehiculo"]["uso"], number> = {
   PARTICULAR: 1,
   COMERCIAL: 2,
@@ -174,7 +176,7 @@ async function solicitarCotizacion(
     ["modelo", request.vehiculo.anio],
     ["id_estado", 0],
     ["id_ciudad", 0],
-    ["id_tipoValor", TIPO_VALOR_COMERCIAL],
+    ["id_tipoValor", claveTipoValor("Zurich", request.vehiculo, TIPO_VALOR_ZURICH)],
     ["id_tipoUso", TIPO_USO[request.vehiculo.uso]],
     ["cve_agente", cfg.agente],
     ["tipo_producto", 0],
@@ -189,7 +191,7 @@ async function solicitarCotizacion(
     ["id_moneda", 0],
     ["fecha_inicio", yyyymmdd(inicio)],
     ["fecha_fin", yyyymmdd(fin)],
-    ["monto_asegurado", 0],
+    ["monto_asegurado", montoTipoValor(request.vehiculo)],
     ["codigoPostal", request.vehiculo.cp],
     ["situacionVehiculo", ""],
     ["mesesVigencia", 12],

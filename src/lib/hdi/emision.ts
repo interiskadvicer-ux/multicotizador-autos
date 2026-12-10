@@ -9,6 +9,7 @@ import { unescapeXml } from "@/lib/qualitas/soap";
 import { getHdiConfig } from "./config";
 import { HdiError, bloques, llamarHdi, valor, xmlCampos } from "./client";
 import {
+  tipoSumaHdi,
   prepararCotizacionHdi,
   xmlPaqueteConCambios,
   xmlVehiculoHdi,
@@ -331,8 +332,7 @@ export async function guardarCotizacionHdi(
       xmlCampos([
         ["fechaInicioVigencia", solicitud.inicio],
         ["idFormaPago", solicitud.idFormaPago],
-        ["IDTipoSumaAsegurada", cfg.tipoSumaAsegurada],
-        ["SumaAsegurada", 0],
+        ...tipoSumaHdi(solicitud),
         ["porcentajeIva", 0],
       ]) +
       "</pub:datosCotizacion>" +
@@ -400,8 +400,7 @@ export async function emitirHdi(
         )}</pub:ListaConfiguracionesPaquete></pub:ListaConfiguraciones>` +
         "</pub:PaqueteEmitir>" +
         xmlCampos([
-          ["IDTipoSumaAsegurada", cfg.tipoSumaAsegurada],
-          ["SumaAsegurada", 0],
+          ...tipoSumaHdi(solicitud),
         ]) +
         "</pub:ListaDatosCotizacion></pub:listaDatosCotizacion>" +
         "</pub:EmiteCotGuardadaRequest>",

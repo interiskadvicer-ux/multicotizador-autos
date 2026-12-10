@@ -21,6 +21,7 @@ export const banorte: InsurerAdapter = {
   id: "banorte",
   nombre: "Banorte Seguros",
   descuentoDefault: 30,
+  tiposValor: ["COMERCIAL", "FACTURA"],
   // Cotizar + recalcular con descuento son dos llamadas secuenciales de ~10 s
   // cada una en el ambiente de Banorte.
   timeoutMs: 60_000,

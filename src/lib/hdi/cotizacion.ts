@@ -4,7 +4,7 @@
 // (descuento) y las sumas y deducibles elegidos. HDI devuelve la prima de
 // lista y el descuento por separado en <Totales>.
 
-import { paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
+import { claveTipoValor, montoTipoValor, paqueteEstandar, type PaqueteEstandar } from "@/domain/types";
 import type {
   Cobertura,
   CoberturasPersonalizadas,
@@ -151,6 +151,16 @@ export interface SolicitudHdi {
   clavePaquete: number;
   inicio: string;
   fin: string;
+  // Sin estos campos se cotiza a valor comercial.
+  tipoSumaAsegurada?: number;
+  sumaAsegurada?: number;
+}
+
+export function tipoSumaHdi(s: Pick<SolicitudHdi, "tipoSumaAsegurada" | "sumaAsegurada">): Array<[string, number]> {
+  return [
+    ["IDTipoSumaAsegurada", s.tipoSumaAsegurada ?? getHdiConfig().tipoSumaAsegurada],
+    ["SumaAsegurada", s.sumaAsegurada ?? 0],
+  ];
 }
 
 function num(v: string): number {
@@ -345,8 +355,7 @@ export function xmlObtenerPaquetes(s: SolicitudHdi, cambios?: string): string {
   return (
     "<pub:ObtenerPaquetesRequest>" +
     xmlCampos([
-      ["IDTipoSumaAsegurada", cfg.tipoSumaAsegurada],
-      ["SumaAsegurada", 0],
+      ...tipoSumaHdi(s),
       ["TipoPersona", TIPO_PERSONA],
       ["ciudad", 0],
     ]) +
@@ -534,6 +543,13 @@ export async function prepararCotizacionHdi(
       PAQUETE_HDI[categoria(vehiculo.tipoVehiculo)][paqueteEstandar(request.paquete)],
     inicio: fecha(inicio),
     fin: fecha(fin),
+    // Catálogo ObtenerTiposSumaAsegurada.
+    tipoSumaAsegurada: claveTipoValor("HDI", request.vehiculo, {
+      COMERCIAL: getHdiConfig().tipoSumaAsegurada,
+      CONVENIDO: 4453,
+      FACTURA: 4454,
+    }),
+    sumaAsegurada: montoTipoValor(request.vehiculo),
   };
 
   // HDI exige declarar las coberturas (sumas y deducibles) en la

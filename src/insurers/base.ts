@@ -186,7 +186,7 @@ function calcularPrima(
   descuentoPct: number,
 ): DesglosePrima {
   const { vehiculo, conductor, paquete, formaPago } = request;
-  const valor = vehiculo.valorFactura ?? estimarValor(vehiculo.anio);
+  const valor = vehiculo.valorAsegurado ?? vehiculo.valorFactura ?? estimarValor(vehiculo.anio);
 
   // Tasa base sobre el valor del vehículo según paquete.
   const tasaPaquete: Record<Paquete, number> = {

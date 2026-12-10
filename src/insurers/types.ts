@@ -2,6 +2,7 @@ import type {
   CotizacionRequest,
   CotizacionResultado,
   Paquete,
+  TipoValor,
 } from "@/domain/types";
 
 // Contrato que TODA aseguradora debe implementar. El multicotizador solo
@@ -19,5 +20,7 @@ export interface InsurerAdapter {
   timeoutMs?: number;
   // Paquetes que cotiza; por omisión los estándar (Amplia, Limitada, RC).
   paquetes?: readonly Paquete[];
+  // Tipos de valor que acepta; por omisión solo valor comercial.
+  tiposValor?: readonly TipoValor[];
   cotizar(request: CotizacionRequest): Promise<CotizacionResultado>;
 }

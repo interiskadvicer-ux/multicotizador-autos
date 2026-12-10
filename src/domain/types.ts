@@ -24,6 +24,41 @@ export function paqueteEstandar(p: Paquete): PaqueteEstandar {
   return p;
 }
 
+// Base con la que se indemniza el vehículo. Factura y convenido requieren el
+// monto (`Vehiculo.valorAsegurado`).
+export type TipoValor = "COMERCIAL" | "FACTURA" | "CONVENIDO";
+
+export const TIPOS_VALOR: readonly TipoValor[] = ["COMERCIAL", "FACTURA", "CONVENIDO"];
+
+export const TIPO_VALOR_LABEL: Record<TipoValor, string> = {
+  COMERCIAL: "Valor comercial",
+  FACTURA: "Valor factura",
+  CONVENIDO: "Valor convenido",
+};
+
+export function tipoValorDe(v: Pick<Vehiculo, "tipoValor">): TipoValor {
+  return v.tipoValor ?? "COMERCIAL";
+}
+
+// Monto a enviar a la aseguradora: 0 a valor comercial (lo calcula ella).
+export function montoTipoValor(v: Pick<Vehiculo, "tipoValor" | "valorAsegurado">): number {
+  return tipoValorDe(v) === "COMERCIAL" ? 0 : (v.valorAsegurado ?? 0);
+}
+
+// Clave de la aseguradora para el tipo de valor del vehículo.
+export function claveTipoValor<T>(
+  aseguradora: string,
+  v: Pick<Vehiculo, "tipoValor">,
+  claves: Partial<Record<TipoValor, T>>,
+): T {
+  const tipo = tipoValorDe(v);
+  const clave = claves[tipo];
+  if (clave === undefined) {
+    throw new Error(`${aseguradora} no cotiza a ${TIPO_VALOR_LABEL[tipo].toLowerCase()}.`);
+  }
+  return clave;
+}
+
 export type FormaPago = "CONTADO" | "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL";
 
 export interface Vehiculo {
@@ -34,6 +69,9 @@ export interface Vehiculo {
   uso: Uso;
   tipoCarga?: TipoCarga; // solo uso comercial; por defecto viaja vacío
   valorFactura?: number; // valor comercial estimado en MXN
+  tipoValor?: TipoValor; // por omisión, valor comercial
+  valorAsegurado?: number; // monto en MXN para valor factura o convenido
+  fechaFactura?: string; // AAAA-MM-DD, con valor factura
   cp: string; // código postal de circulación
   // Clave del vehículo en el catálogo de Quálitas (ClaveAmis). Requerida para
   // la cotización real de Quálitas; opcional para el resto (simuladas).

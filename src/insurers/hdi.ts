@@ -1,3 +1,4 @@
+import { TIPOS_VALOR } from "@/domain/types";
 import type { CotizacionRequest, CotizacionResultado } from "@/domain/types";
 import type { InsurerAdapter } from "./types";
 import { cotizarMock, resolverDescuento, type PricingConfig } from "./base";
@@ -18,6 +19,7 @@ export const hdi: InsurerAdapter = {
   id: "hdi",
   nombre: "HDI Seguros",
   descuentoDefault: getHdiConfig().descuentoDefault,
+  tiposValor: TIPOS_VALOR,
   // Formas de pago + cálculo del paquete + recálculo con cambios.
   timeoutMs: 60_000,
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {
