@@ -196,10 +196,11 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
     setCargando(true);
     setError(null);
     setAviso(null);
-    setUltimaSolicitud(completa);
     setSeleccion(null);
     try {
-      setResultados(await pedirCotizacion(completa));
+      const nuevos = await pedirCotizacion(completa);
+      setUltimaSolicitud(completa);
+      setResultados(nuevos);
       setContratante((c) => ({
         ...c,
         nombre: c.nombre || request.conductor.nombre,
