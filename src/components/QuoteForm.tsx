@@ -625,7 +625,7 @@ export default function QuoteForm({ onCotizar, cargando }: Props) {
                 className={inputCls}
                 value={valorAsegurado}
                 onChange={(e) =>
-                  setValorAsegurado(e.target.value.replace(/[^0-9]/g, ""))
+                  setValorAsegurado(e.target.value.split(".")[0].replace(/[^0-9]/g, ""))
                 }
                 inputMode="numeric"
                 required
