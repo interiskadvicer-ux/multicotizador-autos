@@ -12,6 +12,7 @@ import {
 import { domicilioPorCp } from "./catalogos";
 import type { CotizacionGuardada } from "@/lib/cotizaciones";
 import { resolverDescuento } from "@/insurers/base";
+import { elPotosi } from "@/insurers/elpotosi";
 import { cotizarElPotosiReal } from "./cotizacion";
 
 export interface PersonaEmisionElPotosi {
@@ -170,7 +171,7 @@ export async function emitirCotizacionElPotosi(
   const c = cot.contratante!;
   const v = cot.detalleVehiculo!;
   const request = { ...cot.request, paquete: cot.seleccion?.paquete ?? cot.request.paquete };
-  const descuento = resolverDescuento(request, "elpotosi", getElPotosiConfig().descuentoDefault);
+  const descuento = resolverDescuento(request, elPotosi.id, elPotosi.descuentoDefault);
   const cotizado = await cotizarElPotosiReal(
     "elpotosi",
     "Seguros El Potosí",
