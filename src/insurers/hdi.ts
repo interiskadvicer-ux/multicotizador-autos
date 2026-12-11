@@ -1,9 +1,9 @@
 import { TIPOS_VALOR } from "@/domain/types";
-import type { CotizacionRequest, CotizacionResultado } from "@/domain/types";
+import type { CotizacionRequest, CotizacionResultado, PaqueteEstandar } from "@/domain/types";
 import type { InsurerAdapter } from "./types";
 import { cotizarMock, resolverDescuento, type PricingConfig } from "./base";
 import { cotizacionRealHabilitada } from "@/lib/hdi/config";
-import { cotizarHdiReal } from "@/lib/hdi/cotizacion";
+import { cotizarHdiReal, DESCUENTO_MAXIMO_HDI } from "@/lib/hdi/cotizacion";
 
 const cfg: PricingConfig = {
   factorBase: 0.95,
@@ -24,7 +24,10 @@ export const hdi: InsurerAdapter = {
   // Formas de pago + cálculo del paquete + recálculo con cambios.
   timeoutMs: 60_000,
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {
-    const descuento = resolverDescuento(request, this.id, this.descuentoDefault);
+    const descuento = Math.min(
+      resolverDescuento(request, this.id, this.descuentoDefault),
+      DESCUENTO_MAXIMO_HDI[request.paquete as PaqueteEstandar] ?? this.descuentoDefault,
+    );
     const claveHdi = request.vehiculo.claveHdi?.trim();
 
     // Cotización real vía ObtenerPaquetes cuando está habilitada y el vehículo
