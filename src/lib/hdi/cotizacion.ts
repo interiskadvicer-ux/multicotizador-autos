@@ -40,6 +40,13 @@ const PAQUETE_HDI: Record<"auto" | "pickup", Record<PaqueteEstandar, number>> = 
   pickup: { AMPLIA: 23, LIMITADA: 24, RC: 25 },
 };
 
+// Descuento máximo que autoriza HDI por paquete (igual en autos y pick ups).
+export const DESCUENTO_MAXIMO_HDI: Record<PaqueteEstandar, number> = {
+  AMPLIA: 30,
+  LIMITADA: 15,
+  RC: 10,
+};
+
 // Uso por tipo de vehículo: 4581 automóviles residentes; 4596 pick up
 // familiar; 4584 pick up carga comercial. El servicio siempre es 4601
 // (particular).
@@ -555,8 +562,13 @@ export async function prepararCotizacionHdi(
   // HDI exige declarar las coberturas (sumas y deducibles) en la
   // cotización: la primera llamada trae la estructura del paquete y la
   // segunda cotiza con las coberturas declaradas.
-  let paquete = await obtenerPaquete(solicitud);
   const ajustes: string[] = [];
+  const maximo = DESCUENTO_MAXIMO_HDI[paqueteEstandar(request.paquete)];
+  if (descuento > maximo) {
+    ajustes.push(`Descuento: HDI autoriza máximo ${maximo}% en este paquete.`);
+    descuento = maximo;
+  }
+  let paquete = await obtenerPaquete(solicitud);
   if (request.coberturasPersonalizadas) {
     aplicarPersonalizadas(request.coberturasPersonalizadas, paquete, ajustes);
   }
@@ -615,7 +627,8 @@ export async function cotizarHdiReal(
   }
 
   try {
-    const { solicitud, paquete, ajustes, opcionales } = await prepararCotizacionHdi(
+    const { solicitud, paquete, ajustes, opcionales, descuento: aplicado } =
+      await prepararCotizacionHdi(
       request,
       descuento,
       claveHdi,
@@ -626,7 +639,7 @@ export async function cotizarHdiReal(
     return {
       ...base,
       status: "success",
-      prima: desglose(paquete.totales, paquete.porcentajeAjuste || descuento),
+      prima: desglose(paquete.totales, paquete.porcentajeAjuste || aplicado),
       coberturas: [
         ...coberturasHomologadas(paquete),
         ...paquete.coberturas.CoberturasOpcionales.filter((c) =>

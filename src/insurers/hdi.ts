@@ -18,13 +18,13 @@ const cfg: PricingConfig = {
 export const hdi: InsurerAdapter = {
   id: "hdi",
   nombre: "HDI Seguros",
-  // Máximo autorizado por HDI.
+  // Máximo de HDI en Amplia; Limitada y RC se acotan al cotizar.
   descuentoDefault: 30,
   tiposValor: TIPOS_VALOR,
   // Formas de pago + cálculo del paquete + recálculo con cambios.
   timeoutMs: 60_000,
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {
-    const descuento = Math.min(resolverDescuento(request, this.id, this.descuentoDefault), this.descuentoDefault);
+    const descuento = resolverDescuento(request, this.id, this.descuentoDefault);
     const claveHdi = request.vehiculo.claveHdi?.trim();
 
     // Cotización real vía ObtenerPaquetes cuando está habilitada y el vehículo

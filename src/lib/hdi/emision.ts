@@ -303,14 +303,14 @@ export async function guardarCotizacionHdi(
   inicioVigencia?: string,
 ) {
   const cfg = getHdiConfig();
-  const { solicitud, paquete } = await prepararCotizacionHdi(
+  const { solicitud, paquete, descuento: aplicado } = await prepararCotizacionHdi(
     request,
     descuento,
     claveHdi,
     "hdi",
     inicioVigencia,
   );
-  const ajuste = paquete.porcentajeAjuste || descuento;
+  const ajuste = paquete.porcentajeAjuste || aplicado;
   const paqueteXml = xmlPaqueteConCambios(
     paquete,
     solicitud,
