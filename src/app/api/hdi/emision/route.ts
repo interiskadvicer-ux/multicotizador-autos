@@ -192,7 +192,7 @@ async function emitir(
   request: CotizacionRequest,
   emision: EmisionHdi,
 ) {
-  const descuento = resolverDescuento(request, hdi.id, hdi.descuentoDefault);
+  const descuento = Math.min(resolverDescuento(request, hdi.id, hdi.descuentoDefault), hdi.descuentoDefault);
   try {
     const poliza = await emitirHdi(
       request,
