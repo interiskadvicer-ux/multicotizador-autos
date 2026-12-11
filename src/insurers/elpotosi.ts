@@ -1,7 +1,7 @@
 import type { CotizacionRequest, CotizacionResultado } from "@/domain/types";
 import type { InsurerAdapter } from "./types";
 import { cotizarMock, resolverDescuento, type PricingConfig } from "./base";
-import { cotizacionRealHabilitada, getElPotosiConfig } from "@/lib/elpotosi/client";
+import { cotizacionRealHabilitada } from "@/lib/elpotosi/client";
 import { cotizarElPotosiReal } from "@/lib/elpotosi/cotizacion";
 
 const cfg: PricingConfig = {
@@ -17,7 +17,7 @@ const cfg: PricingConfig = {
 export const elPotosi: InsurerAdapter = {
   id: "elpotosi",
   nombre: "Seguros El Potosí",
-  descuentoDefault: getElPotosiConfig().descuentoDefault,
+  descuentoDefault: 25,
   tiposValor: ["COMERCIAL", "FACTURA"],
   // Coberturas del paquete + recálculo de coberturas editadas + cotizar.
   timeoutMs: 60_000,

@@ -2,7 +2,7 @@ import { TIPOS_VALOR } from "@/domain/types";
 import type { CotizacionRequest, CotizacionResultado } from "@/domain/types";
 import type { InsurerAdapter } from "./types";
 import { cotizarMock, resolverDescuento, type PricingConfig } from "./base";
-import { cotizacionRealHabilitada, getHdiConfig } from "@/lib/hdi/config";
+import { cotizacionRealHabilitada } from "@/lib/hdi/config";
 import { cotizarHdiReal } from "@/lib/hdi/cotizacion";
 
 const cfg: PricingConfig = {
@@ -18,7 +18,7 @@ const cfg: PricingConfig = {
 export const hdi: InsurerAdapter = {
   id: "hdi",
   nombre: "HDI Seguros",
-  descuentoDefault: getHdiConfig().descuentoDefault,
+  descuentoDefault: 45,
   tiposValor: TIPOS_VALOR,
   // Formas de pago + cálculo del paquete + recálculo con cambios.
   timeoutMs: 60_000,
