@@ -85,6 +85,19 @@ async function ubicacionGnp(cp: string, claveColonia?: string) {
   return { estado, municipio, colonia: col };
 }
 
+// Calle sin el número cuando se capturó junto ("AV JUAREZ EXT. 530 INT 9").
+function quitarNumero(calle: string, numExt: string): string {
+  if (!numExt) return calle;
+  const i = calle.toUpperCase().search(new RegExp(`\\s(?:(?:NO|NUM|EXT|ETX|#)\\.?\\s*)*${numExt.replace(/[^A-Z0-9]/gi, "")}(?:\\s+(?:INT|INTERIOR|DEPTO|DEP)\\.?\\s*\\S+)?\\s*$`, "i"));
+  return i > 0 ? calle.slice(0, i).trim() : calle;
+}
+
+const TIPOS_VIA: Array<[RegExp, string]> = [
+  [/^(BLVD|BOULEVARD|BULEVAR)\b/i, "BL"],
+  [/^(AV|AVE|AVENIDA)\b/i, "AV"],
+];
+const tipoVia = (calle: string) => TIPOS_VIA.find(([re]) => re.test(calle.trim()))?.[1] ?? "CL";
+
 function telefonoXml(numero: string): string {
   const diez = numero.slice(-10);
   const lada = /^(55|56|33|81)/.test(diez) ? diez.slice(0, 2) : diez.slice(0, 3);
@@ -150,10 +163,11 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
 
   const calle = c.calle.trim();
   const numExt = (c.numExterior ?? "").trim();
-  const calleSinNumero = calle.toUpperCase().endsWith(` ${numExt.toUpperCase()}`) ? calle.slice(0, -numExt.length).trim() : calle;
+  const calleSinNumero = quitarNumero(calle, numExt);
   const nombreCompleto = [c.nombres, c.apellidoPaterno, c.apellidoMaterno].map((s) => s?.trim()).filter(Boolean).join(" ");
   const municipio = domicilio.municipio?.nombre || c.municipio;
   const cond = request.conductor;
+  const mismoConductor = cond.fechaNacimiento === c.fechaNacimiento;
   const comision = COMISION[clave.tipo];
   const cesion = Math.round((aplicado / comision) * 10000) / 100;
 
@@ -178,8 +192,7 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
     `<BAN_CONTRA_IGUAL_BENEFICIARIO>0</BAN_CONTRA_IGUAL_BENEFICIARIO><BAN_AFECTA_BONO>0</BAN_AFECTA_BONO><OPERACION>E</OPERACION>` +
     `<ELEMENTOS>${elemento("INTERMEDIARIO", cfg.intermediario)}${elemento("PORCENTAJE_COMISION", comision)}` +
     `${elemento("PORCENTAJE_CESION_COMISION", cesion)}</ELEMENTOS></SOLICITUD>` +
-    `<AGENTES><AGENTE><ID_PARTICIPANTE>${x(cfg.idParticipanteAgente)}</ID_PARTICIPANTE>` +
-    `<COD_INTERMEDIARIO>${x(cfg.intermediario)}</COD_INTERMEDIARIO><CVE_CLASE_INTERMEDIARIO_INFO>A</CVE_CLASE_INTERMEDIARIO_INFO>` +
+    `<AGENTES><AGENTE><COD_INTERMEDIARIO>${x(cfg.intermediario)}</COD_INTERMEDIARIO><CVE_CLASE_INTERMEDIARIO_INFO>A</CVE_CLASE_INTERMEDIARIO_INFO>` +
     `<CVE_TIPO_FUNCION>P</CVE_TIPO_FUNCION><BAN_INTERMEDIARIO_PRINCIPAL>1</BAN_INTERMEDIARIO_PRINCIPAL>` +
     `<FOLIO>${x(cfg.folioAgente)}</FOLIO><CVE_OFICINA_DIRECCION_AGENCIA>${x(cfg.oficinaAgencia)}</CVE_OFICINA_DIRECCION_AGENCIA>` +
     `<ID_TIPO_BASE_COMISION>PN</ID_TIPO_BASE_COMISION><PCT_COMISION_PRIMA>${comision}</PCT_COMISION_PRIMA>` +
@@ -193,13 +206,13 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
     `<APELLIDO_PATERNO>${x(c.apellidoPaterno)}</APELLIDO_PATERNO><APELLIDO_MATERNO>${x(c.apellidoMaterno)}</APELLIDO_MATERNO>` +
     `<SEXO>${c.genero === "M" ? "F" : "M"}</SEXO><ESTADO_CIVIL>${x(c.estadoCivil)}</ESTADO_CIVIL><OCUPACION>0000</OCUPACION>` +
     `<FCH_NACIMIENTO>${c.fechaNacimiento!.replace(/-/g, "")}</FCH_NACIMIENTO><NACIONALIDAD>MEX</NACIONALIDAD><PAIS_NACIMIENTO>MEX</PAIS_NACIMIENTO>` +
-    `<DIRECCION><OPERACION>AL</OPERACION><CVE_TIPO_VIA>CL</CVE_TIPO_VIA><CALLE>${x(calleSinNumero)}</CALLE>` +
+    `<DIRECCION><OPERACION>AL</OPERACION><CVE_TIPO_VIA>${tipoVia(calleSinNumero)}</CVE_TIPO_VIA><CALLE>${x(calleSinNumero)}</CALLE>` +
     `<NUMERO_EXTERIOR>${x(numExt)}</NUMERO_EXTERIOR><NUMERO_INTERIOR>${x(c.numInterior)}</NUMERO_INTERIOR>` +
     `<COLONIA>${x(domicilio.colonia?.nombre ?? c.colonia)}</COLONIA><DELEGACION_MCPIO>${x(municipio)}</DELEGACION_MCPIO>` +
     `<ESTADO>${x(domicilio.estado.clave)}</ESTADO><CODIGO_POSTAL>${x(c.cp)}</CODIGO_POSTAL><PAIS_DOMICILIO>MEX</PAIS_DOMICILIO></DIRECCION>` +
     telefonoXml(soloDigitos(c.celular || c.telefono)) +
     `<CORREOS><CORREO><CORREO_ELECTRONICO>${x(c.email)}</CORREO_ELECTRONICO></CORREO></CORREOS>${datosFiscales}</CONTRATANTE>` +
-    `<CONDUCTOR><SEXO>${cond.genero === "F" ? "F" : "M"}</SEXO><FCH_NACIMIENTO>${cond.fechaNacimiento.replace(/-/g, "")}</FCH_NACIMIENTO>` +
+    `<CONDUCTOR>${mismoConductor ? `<RFC>${x(c.rfc.toUpperCase())}</RFC><NOMBRES>${x(c.nombres)}</NOMBRES><APELLIDO_PATERNO>${x(c.apellidoPaterno)}</APELLIDO_PATERNO><APELLIDO_MATERNO>${x(c.apellidoMaterno)}</APELLIDO_MATERNO>` : ""}<SEXO>${cond.genero === "F" ? "F" : "M"}</SEXO>${mismoConductor ? `<ESTADO_CIVIL>${x(c.estadoCivil)}</ESTADO_CIVIL>` : ""}<FCH_NACIMIENTO>${cond.fechaNacimiento.replace(/-/g, "")}</FCH_NACIMIENTO>` +
     `<EDAD_CONDUCTOR_HABITUAL>${edad(cond.fechaNacimiento)}</EDAD_CONDUCTOR_HABITUAL></CONDUCTOR>` +
     `<PAQUETE><CVE_PAQUETE>${x(paquete.clave)}</CVE_PAQUETE>${coberturasXml(request, request.paquete)}</PAQUETE>` +
     `<IMPORTES><PRIMA_TOTAL>${primaTotal}</PRIMA_TOTAL><IMP_IVA>${concepto(paquete, /^IVA$/)}</IMP_IVA>` +
