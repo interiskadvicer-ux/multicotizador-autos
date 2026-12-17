@@ -112,7 +112,7 @@ function pagoDesdeCfdi(doc: DocumentoGnp): PagoGnp | null {
     primaNetaRecibo: Number(atributo(totales, "TotalTrasladosBaseIVA16")) || 0,
     recibo: {
       idRecibo: numeroRecibo(numRecibo),
-      folio: numeroRecibo(numRecibo),
+      folio: sinCeros(numRecibo),
       numeroEndoso: Number(atributo(addenda, "VersionPoliza")) || 0,
       tipoRecibo: "REC",
       situacion: "PAGADO",
@@ -179,7 +179,7 @@ async function avisoPendiente(doc: DocumentoGnp): Promise<Recibo | null> {
   }
   return {
     idRecibo: numeroRecibo(id),
-    folio: numeroRecibo(id),
+    folio: sinCeros(id),
     numeroEndoso: Number(valores(items, /^Versión$/)[0]) || 0,
     tipoRecibo: "REC",
     situacion: "EMITIDO",
@@ -198,13 +198,16 @@ export interface RecibosGnp {
 
 export async function recibosPolizaGnp(poliza: string): Promise<RecibosGnp> {
   const [fiscales, avisos] = await Promise.allSettled([consultar(poliza, "R"), consultar(poliza, "A")]);
-  if (fiscales.status === "rejected" && avisos.status === "rejected") throw fiscales.reason;
+  if (avisos.status === "rejected") throw avisos.reason;
+  // Sin recibo fiscal no se sabe si el aviso ya se pagó; solo "no encontrada"
+  // significa que la póliza todavía no tiene pagos.
+  if (fiscales.status === "rejected" && !/no se encontr/i.test(String(fiscales.reason))) throw fiscales.reason;
   const pagos = (fiscales.status === "fulfilled" ? fiscales.value : [])
     .map(pagoDesdeCfdi)
     .filter((p): p is PagoGnp => p !== null);
   const recibos: Recibo[] = pagos.map((p) => p.recibo);
   const pagados = new Set(recibos.map((r) => r.idRecibo));
-  for (const aviso of avisos.status === "fulfilled" ? avisos.value : []) {
+  for (const aviso of avisos.value) {
     if (aviso.id && pagados.has(numeroRecibo(aviso.id))) continue;
     const pendiente = await avisoPendiente(aviso);
     if (pendiente && !pagados.has(pendiente.idRecibo)) recibos.push(pendiente);
@@ -234,6 +237,18 @@ function polizasPorRevisar(fechaCorte: string): PolizaGnp[] {
     ).map((r) => r.id),
   );
   return polizasGnp().filter((p) => ids.has(p.id));
+}
+
+// Un aviso de cobro no regresa a pendiente un recibo que ya consta pagado.
+function sinDegradarPagados(polizaId: number, recibos: Recibo[]): Recibo[] {
+  const pagados = new Set(
+    (
+      db
+        .prepare("SELECT id_recibo FROM policy_receipts WHERE poliza_id = ? AND situacion = 'PAGADO'")
+        .all(polizaId) as { id_recibo: string }[]
+    ).map((r) => numeroRecibo(r.id_recibo)),
+  );
+  return recibos.filter((r) => r.situacion !== "EMITIDO" || !pagados.has(r.idRecibo));
 }
 
 const configurado = () => Boolean(config().usuario && config().password);
@@ -275,7 +290,9 @@ export async function altaPolizasGnp(
           redondear(p.recibo.primaTotal * p.parcialidades),
           p.vigenciaInicio,
           p.vigenciaFin,
-          `Alta automática desde la consulta de recibos de GNP (${p.parcialidades} parcialidad(es)).`,
+          p.parcialidades > 1
+            ? `Alta automática desde la consulta de recibos de GNP (${p.parcialidades} parcialidades). GNP solo informa el último pago: registra a mano los recibos anteriores.`
+            : "Alta automática desde la consulta de recibos de GNP (pago anual).",
           forma,
         );
       aplicarRecibos(Number(info.lastInsertRowid), recibos, fechaCorte, ASEGURADORA);
@@ -304,7 +321,7 @@ export async function sincronizarGnp(fechaCorte: string): Promise<ResultadoFuent
     resultado.polizasRevisadas++;
     try {
       const { recibos } = await recibosPolizaGnp(p.numero_poliza);
-      resultado.pagosNuevos += aplicarRecibos(p.id, recibos, fechaCorte, ASEGURADORA).pagosNuevos;
+      resultado.pagosNuevos += aplicarRecibos(p.id, sinDegradarPagados(p.id, recibos), fechaCorte, ASEGURADORA).pagosNuevos;
     } catch (err) {
       resultado.errores.push({
         numeroPoliza: p.numero_poliza,
