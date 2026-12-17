@@ -90,7 +90,7 @@ async function ubicacionGnp(cp: string, claveColonia?: string) {
 function separarNumero(calle: string, numExt: string): { calle: string; interior: string } {
   if (!numExt) return { calle, interior: "" };
   const num = numExt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[-\s]+/g, "[-\\s]?");
-  const m = new RegExp(`\\s(?:(?:NO|NUM|EXT|ETX|#)\\.?\\s*)*${num}(?:\\s+(?:INT|INTERIOR|DEPTO|DEP)\\.?\\s*(\\S+))?\\s*$`, "i").exec(calle);
+  const m = new RegExp(`\\s(?:(?:NO|NUM|EXT|ETX|#)\\.?\\s*)*${num}(?:\\s+(?:INTERIOR|INT|DEPTO|DEP)\\.?\\s*(\\S+))?\\s*$`, "i").exec(calle);
   return m && m.index > 0 ? { calle: calle.slice(0, m.index).trim(), interior: m[1] ?? "" } : { calle, interior: "" };
 }
 
