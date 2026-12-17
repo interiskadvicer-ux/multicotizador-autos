@@ -10,6 +10,7 @@ import { sincronizarAfirme } from "./afirme";
 import { sincronizarHdi } from "./hdi";
 import { sincronizarGs } from "./gs";
 import { sincronizarBanorte } from "./banorte";
+import { sincronizarGnp } from "./gnp";
 import { armarReporte, excelReporte, resumenTexto, type ReporteCobranza } from "./reporte";
 import { correoConfigurado, enviarReporte } from "./correo";
 
@@ -37,6 +38,7 @@ export const FUENTES: Fuente[] = [
   pendiente("El Potosí", SIN_PORTAL),
   sincronizarHdi,
   sincronizarGs,
+  sincronizarGnp,
 ];
 
 // Fecha (yyyy-mm-dd) en la zona horaria del negocio.
