@@ -85,12 +85,17 @@ async function ubicacionGnp(cp: string, claveColonia?: string) {
   return { estado, municipio, colonia: col };
 }
 
-// Calle sin el número cuando se capturó junto ("AV JUAREZ EXT. 530 INT 9").
-function quitarNumero(calle: string, numExt: string): string {
-  if (!numExt) return calle;
-  const i = calle.toUpperCase().search(new RegExp(`\\s(?:(?:NO|NUM|EXT|ETX|#)\\.?\\s*)*${numExt.replace(/[^A-Z0-9]/gi, "")}(?:\\s+(?:INT|INTERIOR|DEPTO|DEP)\\.?\\s*\\S+)?\\s*$`, "i"));
-  return i > 0 ? calle.slice(0, i).trim() : calle;
+// Calle sin el número cuando se capturó junto ("AV JUAREZ EXT. 530 INT 9");
+// el interior escrito en la calle se conserva si no se capturó aparte.
+function separarNumero(calle: string, numExt: string): { calle: string; interior: string } {
+  if (!numExt) return { calle, interior: "" };
+  const num = numExt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[-\s]+/g, "[-\\s]?");
+  const m = new RegExp(`\\s(?:(?:NO|NUM|EXT|ETX|#)\\.?\\s*)*${num}(?:\\s+(?:INT|INTERIOR|DEPTO|DEP)\\.?\\s*(\\S+))?\\s*$`, "i").exec(calle);
+  return m && m.index > 0 ? { calle: calle.slice(0, m.index).trim(), interior: m[1] ?? "" } : { calle, interior: "" };
 }
+
+const normalizarNombre = (n: string) =>
+  n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 
 const TIPOS_VIA: Array<[RegExp, string]> = [
   [/^(BLVD|BOULEVARD|BULEVAR)\b/i, "BL"],
@@ -163,18 +168,20 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
 
   const calle = c.calle.trim();
   const numExt = (c.numExterior ?? "").trim();
-  const calleSinNumero = quitarNumero(calle, numExt);
+  const { calle: calleSinNumero, interior } = separarNumero(calle, numExt);
+  const numInt = c.numInterior?.trim() || interior;
   const nombreCompleto = [c.nombres, c.apellidoPaterno, c.apellidoMaterno].map((s) => s?.trim()).filter(Boolean).join(" ");
   const municipio = domicilio.municipio?.nombre || c.municipio;
   const cond = request.conductor;
-  const mismoConductor = cond.fechaNacimiento === c.fechaNacimiento;
+  const mismoConductor =
+    cond.fechaNacimiento === c.fechaNacimiento && normalizarNombre(cond.nombre) === normalizarNombre(nombreCompleto);
   const comision = COMISION[clave.tipo];
   const cesion = Math.round((aplicado / comision) * 10000) / 100;
 
   const datosFiscales = domicilio.colonia && domicilio.municipio
     ? `<DATOS_FISCALES><RFC>${x(c.rfc.toUpperCase())}</RFC><NOMBRE_RAZON_SOCIAL>${x(nombreCompleto.toUpperCase())}</NOMBRE_RAZON_SOCIAL>` +
       `<CVE_REGIMEN_FISCAL>${x(c.regimenFiscal)}</CVE_REGIMEN_FISCAL><DIRECCION><CALLE>${x(calleSinNumero)}</CALLE>` +
-      `<NUMERO_EXTERIOR>${x(numExt)}</NUMERO_EXTERIOR><NUMERO_INTERIOR>${x(c.numInterior)}</NUMERO_INTERIOR>` +
+      `<NUMERO_EXTERIOR>${x(numExt)}</NUMERO_EXTERIOR><NUMERO_INTERIOR>${x(numInt)}</NUMERO_INTERIOR>` +
       `<COLONIA>${x(domicilio.colonia.nombre)}</COLONIA><DELEGACION_MCPIO>${x(municipio)}</DELEGACION_MCPIO>` +
       `<ESTADO>${x(domicilio.estado.nombre)}</ESTADO><CVE_ESTADO>${x(domicilio.estado.clave)}</CVE_ESTADO>` +
       `<CVE_COLONIA>${x(domicilio.colonia.clave)}</CVE_COLONIA><CVE_MUNICIPIO>${x(domicilio.municipio.clave.padStart(3, "0"))}</CVE_MUNICIPIO>` +
@@ -207,7 +214,7 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
     `<SEXO>${c.genero === "M" ? "F" : "M"}</SEXO><ESTADO_CIVIL>${x(c.estadoCivil)}</ESTADO_CIVIL><OCUPACION>0000</OCUPACION>` +
     `<FCH_NACIMIENTO>${c.fechaNacimiento!.replace(/-/g, "")}</FCH_NACIMIENTO><NACIONALIDAD>MEX</NACIONALIDAD><PAIS_NACIMIENTO>MEX</PAIS_NACIMIENTO>` +
     `<DIRECCION><OPERACION>AL</OPERACION><CVE_TIPO_VIA>${tipoVia(calleSinNumero)}</CVE_TIPO_VIA><CALLE>${x(calleSinNumero)}</CALLE>` +
-    `<NUMERO_EXTERIOR>${x(numExt)}</NUMERO_EXTERIOR><NUMERO_INTERIOR>${x(c.numInterior)}</NUMERO_INTERIOR>` +
+    `<NUMERO_EXTERIOR>${x(numExt)}</NUMERO_EXTERIOR><NUMERO_INTERIOR>${x(numInt)}</NUMERO_INTERIOR>` +
     `<COLONIA>${x(domicilio.colonia?.nombre ?? c.colonia)}</COLONIA><DELEGACION_MCPIO>${x(municipio)}</DELEGACION_MCPIO>` +
     `<ESTADO>${x(domicilio.estado.clave)}</ESTADO><CODIGO_POSTAL>${x(c.cp)}</CODIGO_POSTAL><PAIS_DOMICILIO>MEX</PAIS_DOMICILIO></DIRECCION>` +
     telefonoXml(soloDigitos(c.celular || c.telefono)) +
