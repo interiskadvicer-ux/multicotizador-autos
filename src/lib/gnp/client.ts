@@ -35,7 +35,14 @@ export async function postGnp(
     const texto = await res.text();
     const error = bloques(texto, "ERROR")[0];
     if (error !== undefined) throw new GnpError(valor(error, "DESCRIPCION") || "GNP rechazó la solicitud.");
-    if (!res.ok) throw new GnpError(`HTTP ${res.status}: respuesta inesperada de GNP.`);
+    if (!res.ok) {
+      // Algunos servicios (impresión, recibos) responden errores en JSON.
+      let detalle = "";
+      try {
+        detalle = String((JSON.parse(texto) as { error?: unknown }).error ?? "");
+      } catch {}
+      throw new GnpError(detalle ? `GNP respondió: ${detalle}` : `HTTP ${res.status}: respuesta inesperada de GNP.`);
+    }
     return texto;
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {

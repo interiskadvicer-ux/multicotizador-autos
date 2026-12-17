@@ -44,7 +44,7 @@ function conCache(clave: string, cargar: () => Promise<Elemento[][]>): Promise<E
 
 // Cada <ELEMENTOS> de la respuesta es un registro; ARMADORA_VEHICULO trae un
 // registro con un elemento por armadora.
-async function catalogo(tipo: string, filtros: Array<[string, string]>): Promise<Elemento[][]> {
+export async function catalogo(tipo: string, filtros: Array<[string, string]>): Promise<Elemento[][]> {
   const cfg = getGnpConfig();
   const elementos = filtros
     .map(([n, v]) => `<ELEMENTO><NOMBRE>${n}</NOMBRE><CLAVE>${escapeXml(v)}</CLAVE><VALOR>${escapeXml(v)}</VALOR></ELEMENTO>`)

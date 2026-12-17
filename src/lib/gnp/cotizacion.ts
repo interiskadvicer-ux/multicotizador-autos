@@ -18,7 +18,7 @@ import { GnpError, GnpNoConfigurado, bloques, escapeXml, postGnp, valor } from "
 import { credencialesConfiguradas, getGnpConfig } from "./config";
 
 // Claves de paquete del kit de conexión (persona física, residentes).
-const PAQUETES_GNP: Record<TipoVehiculoGnp, Record<Paquete, string>> = {
+export const PAQUETES_GNP: Record<TipoVehiculoGnp, Record<Paquete, string>> = {
   AUT: { AMPLIA_PLUS: "PRS0010536", AMPLIA: "PRS0009355", LIMITADA: "PRS0009356", RC: "PRP0000289" },
   CA1: { AMPLIA_PLUS: "PRS0010543", AMPLIA: "PRS0009357", LIMITADA: "PRS0009358", RC: "PRP0000308" },
 };
@@ -33,7 +33,7 @@ const NOMBRE_PAQUETE: Record<Paquete, string> = {
 // Catálogo FORMA_INDEMNIZACION de GNP.
 const FORMA_INDEMNIZACION = { COMERCIAL: "01", FACTURA: "02", CONVENIDO: "03" } as const;
 
-function xmlTipoValor(request: CotizacionRequest): string {
+export function xmlTipoValor(request: CotizacionRequest): string {
   const v = request.vehiculo;
   const forma = claveTipoValor("GNP", v, FORMA_INDEMNIZACION);
   const monto = montoTipoValor(v);
@@ -45,7 +45,7 @@ function xmlTipoValor(request: CotizacionRequest): string {
   );
 }
 
-function coberturasXml(request: CotizacionRequest, paquete: Paquete): string {
+export function coberturasXml(request: CotizacionRequest, paquete: Paquete): string {
   const c = request.coberturasPersonalizadas;
   if (!c) return "<COBERTURAS/>";
   const conDanos = paquete === "AMPLIA" || paquete === "AMPLIA_PLUS";
@@ -79,7 +79,7 @@ function coberturasXml(request: CotizacionRequest, paquete: Paquete): string {
 // Comisión que GNP pide informar: 10 en autos, 8 en pick ups. El descuento se
 // da cediendo parte de esa comisión (PORCENTAJE_CESION_COMISION, en % de la
 // comisión), así que el máximo es la comisión completa.
-const COMISION: Record<TipoVehiculoGnp, number> = { AUT: 10, CA1: 8 };
+export const COMISION: Record<TipoVehiculoGnp, number> = { AUT: 10, CA1: 8 };
 
 export function cesionPara(tipo: TipoVehiculoGnp, descuento: number): { cesion: number; aplicado: number } {
   const comision = COMISION[tipo];
@@ -87,9 +87,9 @@ export function cesionPara(tipo: TipoVehiculoGnp, descuento: number): { cesion: 
   return { cesion: round2((aplicado / comision) * 100), aplicado };
 }
 
-const PERIODICIDAD: Record<FormaPago, string> = { CONTADO: "A", SEMESTRAL: "S", TRIMESTRAL: "T", MENSUAL: "M" };
+export const PERIODICIDAD: Record<FormaPago, string> = { CONTADO: "A", SEMESTRAL: "S", TRIMESTRAL: "T", MENSUAL: "M" };
 
-interface PaqueteGnp {
+export interface PaqueteGnp {
   clave: string;
   coberturas: Cobertura[];
   conceptos: Array<{ nombre: string; monto: number }>;
@@ -101,26 +101,26 @@ interface CotizacionGnp {
   paquetes: PaqueteGnp[];
 }
 
-const fecha = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+export const fecha = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
 const num = (t: string) => Number(t.replace(/[^0-9.-]/g, "")) || 0;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-function edad(fechaNacimiento: string): number {
+export function edad(fechaNacimiento: string): number {
   const n = new Date(fechaNacimiento);
   if (Number.isNaN(n.getTime())) return 35;
   return Math.floor((Date.now() - n.getTime()) / (365.25 * 24 * 3600 * 1000));
 }
 
-const elemento = (nombre: string, v: string | number) =>
+export const elemento = (nombre: string, v: string | number) =>
   `<ELEMENTO><NOMBRE>${nombre}</NOMBRE><CLAVE>${v}</CLAVE><VALOR>${v}</VALOR></ELEMENTO>`;
 
 function solicitudXml(
   request: CotizacionRequest,
   clave: NonNullable<ReturnType<typeof parsearClaveGnp>>,
   descuento: number,
+  inicio = new Date(),
 ): string {
   const cfg = getGnpConfig();
-  const inicio = new Date();
   const fin = new Date(inicio);
   fin.setFullYear(fin.getFullYear() + 1);
   const cp = escapeXml(request.vehiculo.cp);
@@ -206,8 +206,26 @@ function cotizacionCompartida(request: CotizacionRequest, claveGnp: string, desc
   return promesa;
 }
 
-function concepto(p: PaqueteGnp, re: RegExp): number {
+export function concepto(p: PaqueteGnp, re: RegExp): number {
   return p.conceptos.find((c) => re.test(c.nombre))?.monto ?? 0;
+}
+
+// Cotiza de nuevo, sin caché, con la vigencia de la emisión: GNP emite sobre
+// el NUM_COTIZACION y los importes de esta respuesta.
+export async function cotizarParaEmisionGnp(
+  request: CotizacionRequest,
+  claveGnp: string,
+  descuento: number,
+  inicio: Date,
+): Promise<{ numero: string; paquete: PaqueteGnp; clave: NonNullable<ReturnType<typeof parsearClaveGnp>>; aplicado: number }> {
+  const clave = parsearClaveGnp(claveGnp);
+  if (!clave) throw new GnpError(`Clave GNP no válida: ${claveGnp}.`);
+  const { aplicado } = cesionPara(clave.tipo, descuento);
+  const cotizacion = parsear(await postGnp("/cotizador/cotizar", solicitudXml(request, clave, aplicado, inicio)));
+  const paquete = cotizacion.paquetes.find((p) => p.clave === PAQUETES_GNP[clave.tipo][request.paquete]);
+  if (!paquete) throw new GnpError("GNP no devolvió el paquete elegido.");
+  if (!cotizacion.numero) throw new GnpError("GNP no devolvió número de cotización.");
+  return { numero: cotizacion.numero, paquete, clave, aplicado };
 }
 
 export async function cotizarGnpReal(

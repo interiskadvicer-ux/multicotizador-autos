@@ -2,7 +2,7 @@
 
 import type { Contratante } from "@/lib/cotizaciones";
 
-// Datos del cliente y del CFDI que El Potosí y Afirme piden para emitir.
+// Datos del cliente y del CFDI que El Potosí, Afirme, Banorte y GNP piden para emitir.
 const inputCls =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:bg-slate-100";
 const labelCls = "mb-1 block text-xs font-medium text-slate-600";
@@ -31,7 +31,7 @@ export default function DatosElPotosi({
   onChange,
   disabled,
 }: {
-  aseguradora?: "El Potosí" | "Afirme" | "Banorte";
+  aseguradora?: "El Potosí" | "Afirme" | "Banorte" | "GNP";
   contratante: Contratante;
   onChange: (c: Contratante) => void;
   disabled?: boolean;
@@ -104,7 +104,7 @@ export default function DatosElPotosi({
           { id: "D", nombre: "Divorciado(a)" },
           { id: "V", nombre: "Viudo(a)" },
         ])}
-        {lista("regimenFiscal", "Régimen fiscal", REGIMENES, !afirme)}
+        {lista("regimenFiscal", "Régimen fiscal", REGIMENES, !afirme || aseguradora === "GNP")}
         {lista("usoCfdi", "Uso del CFDI", USOS_CFDI, !afirme)}
       </div>
     </div>

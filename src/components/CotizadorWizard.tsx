@@ -102,6 +102,7 @@ const EMISION_DIRECTA: Record<string, { nombre: string; ruta: string; espera: st
   elpotosi: { nombre: "El Potosí", ruta: "emitir-elpotosi", espera: " Puede tardar hasta 1 minuto." },
   afirme: { nombre: "Afirme", ruta: "emitir-afirme", espera: " Puede tardar hasta 1 minuto." },
   banorte: { nombre: "Banorte", ruta: "emitir-banorte", espera: " Puede tardar hasta 1 minuto." },
+  gnp: { nombre: "GNP", ruta: "emitir-gnp", espera: " Puede tardar hasta 1 minuto." },
 };
 
 export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotizacionId }: Props) {
@@ -737,6 +738,9 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
           )}
           {seleccion?.aseguradoraId === "afirme" && (
             <DatosElPotosi aseguradora="Afirme" contratante={contratante} onChange={setContratante} disabled={bloqueada} />
+          )}
+          {seleccion?.aseguradoraId === "gnp" && (
+            <DatosElPotosi aseguradora="GNP" contratante={contratante} onChange={setContratante} disabled={bloqueada} />
           )}
           {/^\d{5}$/.test(contratante.cp) && !ubicacion?.colonias.length && (
             <p className="text-xs text-amber-700">
