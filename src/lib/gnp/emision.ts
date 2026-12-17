@@ -81,6 +81,13 @@ async function ubicacionGnp(cp: string, colonia?: string) {
   const municipio = municipios.flat()[0];
   const buscada = normal(colonia ?? "");
   const col = buscada ? colonias.flat().find((e) => normal(e.nombre) === buscada) : undefined;
+  if (buscada && !col)
+    throw new GnpError(
+      `GNP no reconoce la colonia "${colonia}" en el código postal ${cp}. Colonias de GNP: ${colonias
+        .flat()
+        .map((e) => e.nombre)
+        .join(", ")}.`,
+    );
   return { estado, municipio, colonia: col };
 }
 
