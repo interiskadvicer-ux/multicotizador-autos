@@ -703,7 +703,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                   maxLength={200}
                   disabled={bloqueada}
                   placeholder={/^\d{5}$/.test(contratante.cp) ? "" : "Captura primero el código postal"}
-                  onChange={(e) => setContratante({ ...contratante, colonia: e.target.value })}
+                  onChange={(e) => setContratante({ ...contratante, colonia: e.target.value, gnpColonia: "" })}
                 />
               )}
             </div>
