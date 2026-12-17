@@ -231,7 +231,9 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
   return {
     numeroPoliza,
     version,
-    primaNeta: (montos.get("PRIMA_NETA") ?? concepto(paquete, /^PRIMA_NETA$/)) + (montos.get("PRIMA_CEDIDA") ?? 0),
+    primaNeta: montos.has("PRIMA_NETA")
+      ? montos.get("PRIMA_NETA")! + (montos.get("PRIMA_CEDIDA") ?? 0)
+      : concepto(paquete, /^PRIMA_NETA$/) + concepto(paquete, /^PRIMA_CEDIDA$/),
     primaTotal: montos.get("TOTAL_PAGAR") || primaTotal,
     pdf,
   };
