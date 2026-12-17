@@ -39,8 +39,6 @@ export function ambienteEmisionGnp(): "produccion" | "pruebas" {
 const soloDigitos = (s?: string) => (s ?? "").replace(/\D/g, "");
 const serieLimpia = (s?: string) => (s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const x = (s: string | number | undefined) => escapeXml(String(s ?? "").trim());
-const normal = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 
 export function faltantesEmisionGnp(cot: CotizacionGuardada): string[] {
   const c = cot.contratante;
@@ -61,6 +59,7 @@ export function faltantesEmisionGnp(cot: CotizacionGuardada): string[] {
   req(c.calle, "calle");
   req(c.numExterior, "número exterior");
   req(c.colonia, "colonia");
+  req(c.gnpColonia, "colonia del catálogo de GNP");
   req(/^\d{5}$/.test(c.cp), "código postal");
   req(soloDigitos(c.celular || c.telefono).length >= 10, "teléfono o celular de 10 dígitos");
   req(c.email, "correo");
@@ -70,7 +69,7 @@ export function faltantesEmisionGnp(cot: CotizacionGuardada): string[] {
 }
 
 // Estado, municipio y colonia con las claves de los catálogos de GNP.
-async function ubicacionGnp(cp: string, colonia?: string) {
+async function ubicacionGnp(cp: string, claveColonia?: string) {
   const filtro: Array<[string, string]> = [["CODIGO_POSTAL", cp]];
   const [estados, municipios, colonias] = await Promise.all([
     catalogo("ESTADO", filtro),
@@ -80,15 +79,9 @@ async function ubicacionGnp(cp: string, colonia?: string) {
   const estado = estados.flat()[0];
   if (!estado?.clave) throw new GnpError(`GNP no reconoce el código postal ${cp}.`);
   const municipio = municipios.flat()[0];
-  const buscada = normal(colonia ?? "");
-  const col = buscada ? colonias.flat().find((e) => normal(e.nombre) === buscada) : undefined;
-  if (buscada && !col)
-    throw new GnpError(
-      `GNP no reconoce la colonia "${colonia}" en el código postal ${cp}. Colonias de GNP: ${colonias
-        .flat()
-        .map((e) => e.nombre)
-        .join(", ")}.`,
-    );
+  const col = claveColonia ? colonias.flat().find((e) => e.clave === claveColonia) : undefined;
+  if (claveColonia && !col)
+    throw new GnpError(`La colonia elegida no está en el catálogo de GNP para el código postal ${cp}. Elígela de nuevo.`);
   return { estado, municipio, colonia: col };
 }
 
@@ -144,7 +137,7 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
 
   const [cotizado, domicilio, circulacion] = await Promise.all([
     cotizarParaEmisionGnp(request, request.vehiculo.claveGnp!.trim(), descuento, inicio),
-    ubicacionGnp(c.cp, c.colonia),
+    ubicacionGnp(c.cp, c.gnpColonia),
     ubicacionGnp(request.vehiculo.cp),
   ]);
   const { numero, paquete, clave, aplicado } = cotizado;

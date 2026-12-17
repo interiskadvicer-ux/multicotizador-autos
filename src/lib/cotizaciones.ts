@@ -58,6 +58,8 @@ export interface Contratante {
   gsOcupacion?: string;
   gsGiro?: string;
   gsColonia?: string;
+  // Clave de colonia del catálogo de GNP para emitir.
+  gnpColonia?: string;
   // Datos fiscales del CFDI (claves del SAT).
   regimenFiscal?: string;
   estadoCivil?: "" | "C" | "S" | "V" | "D";

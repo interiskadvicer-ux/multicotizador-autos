@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { Contratante } from "@/lib/cotizaciones";
 
 // Datos del cliente y del CFDI que El Potosí, Afirme, Banorte y GNP piden para emitir.
@@ -37,6 +38,35 @@ export default function DatosElPotosi({
   disabled?: boolean;
 }) {
   const fisica = contratante.tipoPersona === "FISICA";
+  const esGnp = aseguradora === "GNP";
+  const cp = esGnp && /^\d{5}$/.test(contratante.cp) ? contratante.cp : "";
+  const [coloniasGnp, setColoniasGnp] = useState<{ id: string; nombre: string }[]>([]);
+  const [errorGnp, setErrorGnp] = useState<string | null>(null);
+
+  // GNP nombra algunas colonias distinto que SEPOMEX: para emitir se elige la de su catálogo.
+  useEffect(() => {
+    let vigente = true;
+    setColoniasGnp([]);
+    setErrorGnp(null);
+    if (!cp) return;
+    fetch(`/api/gnp/colonias?cp=${cp}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error ?? "No se pudieron cargar las colonias de GNP.");
+        if (vigente) setColoniasGnp(data.colonias ?? []);
+      })
+      .catch((e) => vigente && setErrorGnp(e instanceof Error ? e.message : "Error inesperado."));
+    return () => {
+      vigente = false;
+    };
+  }, [cp]);
+
+  useEffect(() => {
+    if (!coloniasGnp.length || contratante.gnpColonia || !contratante.colonia) return;
+    const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
+    const igual = coloniasGnp.find((c) => normal(c.nombre) === normal(contratante.colonia));
+    if (igual) onChange({ ...contratante, gnpColonia: igual.id });
+  }, [coloniasGnp, contratante, onChange]);
   const set = (campo: Campo, valor: string) => {
     const c = { ...contratante, [campo]: valor };
     if (c.tipoPersona === "FISICA" && ["nombres", "apellidoPaterno", "apellidoMaterno"].includes(campo))
@@ -104,9 +134,16 @@ export default function DatosElPotosi({
           { id: "D", nombre: "Divorciado(a)" },
           { id: "V", nombre: "Viudo(a)" },
         ])}
-        {lista("regimenFiscal", "Régimen fiscal", REGIMENES, !afirme || aseguradora === "GNP")}
+        {esGnp &&
+          (cp ? (
+            lista("gnpColonia", "Colonia (catálogo de GNP)", coloniasGnp)
+          ) : (
+            <p key="gnpColonia" className="text-xs text-slate-500">Captura el código postal para elegir la colonia de GNP.</p>
+          ))}
+        {lista("regimenFiscal", "Régimen fiscal", REGIMENES, !afirme || esGnp)}
         {lista("usoCfdi", "Uso del CFDI", USOS_CFDI, !afirme)}
       </div>
+      {errorGnp && <p className="text-xs text-red-600">{errorGnp}</p>}
     </div>
   );
 }

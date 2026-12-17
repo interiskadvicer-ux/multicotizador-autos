@@ -658,6 +658,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                     codigoMunicipio: "",
                     codigoColonia: "",
                     gsColonia: "",
+                    gnpColonia: "",
                   })
                 }
               />
@@ -681,6 +682,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                       codigoMunicipio: elegida?.codigoMunicipio ?? "",
                       codigoColonia: elegida?.codigoColonia ?? "",
                       gsColonia: "",
+                      gnpColonia: "",
                     });
                   }}
                 >

@@ -61,6 +61,7 @@ export function parseDatosCotizacion(
         gsOcupacion: str(c.gsOcupacion, 5),
         gsGiro: str(c.gsGiro, 5),
         gsColonia: str(c.gsColonia, 10),
+        gnpColonia: str(c.gnpColonia, 10),
         regimenFiscal: str(c.regimenFiscal, 3),
         usoCfdi: str(c.usoCfdi, 4),
         estadoCivil: (["C", "S", "V", "D"].includes(String(c.estadoCivil)) ? c.estadoCivil : "") as
