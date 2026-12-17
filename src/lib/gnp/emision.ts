@@ -55,6 +55,7 @@ export function faltantesEmisionGnp(cot: CotizacionGuardada): string[] {
   req(c.apellidoPaterno, "apellido paterno");
   req(/^\d{4}-\d{2}-\d{2}$/.test(c.fechaNacimiento ?? ""), "fecha de nacimiento");
   req(c.genero, "género");
+  req(c.nacionalidad !== "2", "nacionalidad mexicana (a extranjeros emítelos en el portal de GNP)");
   req(c.estadoCivil, "estado civil");
   req(c.rfc, "RFC");
   req(c.calle, "calle");
