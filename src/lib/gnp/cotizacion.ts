@@ -41,7 +41,8 @@ export function xmlTipoValor(request: CotizacionRequest): string {
   return (
     `<FORMA_INDEMNIZACION>${forma}</FORMA_INDEMNIZACION>` +
     `<VALOR_FACTURA>${tipo === "FACTURA" ? monto : ""}</VALOR_FACTURA>` +
-    (tipo === "CONVENIDO" ? `<VALOR_CONVENIDO>${monto}</VALOR_CONVENIDO>` : "")
+    // GNP toma el valor convenido que tiene registrado; no acepta el monto.
+    (tipo === "CONVENIDO" ? "<VALOR_CONVENIDO></VALOR_CONVENIDO>" : "")
   );
 }
 
