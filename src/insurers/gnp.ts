@@ -17,8 +17,8 @@ const cfg: PricingConfig = {
 export const gnp: InsurerAdapter = {
   id: "gnp",
   nombre: "GNP Seguros",
-  // El descuento sale de ceder comisión (máximo 10% en autos y 8% en pick ups).
-  descuentoDefault: 10, // pick ups: GNP limita a 8%
+  // Sin descuento: Interisk no cede comisión en GNP.
+  descuentoDefault: 0,
   tiposValor: ["COMERCIAL", "FACTURA"],
   paquetes: ["AMPLIA_PLUS", "AMPLIA", "LIMITADA", "RC"],
   async cotizar(request: CotizacionRequest): Promise<CotizacionResultado> {

@@ -77,15 +77,12 @@ export function coberturasXml(request: CotizacionRequest, paquete: Paquete): str
   return items ? `<COBERTURAS>${items}</COBERTURAS>` : "<COBERTURAS/>";
 }
 
-// Comisión que GNP pide informar: 10 en autos, 8 en pick ups. El descuento se
-// da cediendo parte de esa comisión (PORCENTAJE_CESION_COMISION, en % de la
-// comisión), así que el máximo es la comisión completa.
+// Comisión que GNP pide informar: 10 en autos, 8 en pick ups. Interisk no cede
+// comisión en GNP (PORCENTAJE_CESION_COMISION = 0), así que GNP no lleva descuento.
 export const COMISION: Record<TipoVehiculoGnp, number> = { AUT: 10, CA1: 8 };
 
-export function cesionPara(tipo: TipoVehiculoGnp, descuento: number): { cesion: number; aplicado: number } {
-  const comision = COMISION[tipo];
-  const aplicado = Math.min(Math.max(descuento, 0), comision);
-  return { cesion: round2((aplicado / comision) * 100), aplicado };
+export function cesionPara(): { cesion: number; aplicado: number } {
+  return { cesion: 0, aplicado: 0 };
 }
 
 export const PERIODICIDAD: Record<FormaPago, string> = { CONTADO: "A", SEMESTRAL: "S", TRIMESTRAL: "T", MENSUAL: "M" };
@@ -138,7 +135,7 @@ function solicitudXml(
     `<FCH_INICIO_VIGENCIA>${fecha(inicio)}</FCH_INICIO_VIGENCIA><FCH_FIN_VIGENCIA>${fecha(fin)}</FCH_FIN_VIGENCIA>` +
     `<VIA_PAGO>IN</VIA_PAGO><PERIODICIDAD>${PERIODICIDAD[request.formaPago]}</PERIODICIDAD>` +
     `<ELEMENTOS>${elemento("INTERMEDIARIO", cfg.intermediario)}${elemento("PORCENTAJE_COMISION", COMISION[clave.tipo])}` +
-    `${elemento("PORCENTAJE_CESION_COMISION", cesionPara(clave.tipo, descuento).cesion)}</ELEMENTOS>` +
+    `${elemento("PORCENTAJE_CESION_COMISION", cesionPara().cesion)}</ELEMENTOS>` +
     `</SOLICITUD><VEHICULO><SUB_RAMO>01</SUB_RAMO><TIPO_VEHICULO>${clave.tipo}</TIPO_VEHICULO>` +
     `<MODELO>${request.vehiculo.anio}</MODELO><ARMADORA>${escapeXml(clave.armadora)}</ARMADORA>` +
     `<CARROCERIA>${escapeXml(clave.carroceria)}</CARROCERIA><VERSION>${escapeXml(clave.version)}</VERSION>` +
@@ -221,7 +218,7 @@ export async function cotizarParaEmisionGnp(
 ): Promise<{ numero: string; paquete: PaqueteGnp; clave: NonNullable<ReturnType<typeof parsearClaveGnp>>; aplicado: number }> {
   const clave = parsearClaveGnp(claveGnp);
   if (!clave) throw new GnpError(`Clave GNP no válida: ${claveGnp}.`);
-  const { aplicado } = cesionPara(clave.tipo, descuento);
+  const { aplicado } = cesionPara();
   const cotizacion = parsear(await postGnp("/cotizador/cotizar", solicitudXml(request, clave, aplicado, inicio)));
   const paquete = cotizacion.paquetes.find((p) => p.clave === PAQUETES_GNP[clave.tipo][request.paquete]);
   if (!paquete) throw new GnpError("GNP no devolvió el paquete elegido.");
@@ -253,7 +250,7 @@ export async function cotizarGnpReal(
   try {
     const clave = parsearClaveGnp(claveGnp);
     if (!clave) throw new GnpError(`Clave GNP no válida: ${claveGnp}.`);
-    const { aplicado } = cesionPara(clave.tipo, descuento);
+    const { aplicado } = cesionPara();
     const [cotizacion, lista] = await Promise.all([
       cotizacionCompartida(request, claveGnp, aplicado),
       aplicado > 0 ? cotizacionCompartida(request, claveGnp, 0) : undefined,
@@ -292,7 +289,7 @@ export async function cotizarGnpReal(
       noCotizacion: cotizacion.numero || undefined,
       ajustes:
         descuento > aplicado
-          ? [`Descuento: GNP solo permite ceder la comisión de ${COMISION[clave.tipo]}%; se aplicó ${aplicado}%.`]
+          ? ["Descuento: GNP se cotiza sin descuento porque no se cede comisión."]
           : undefined,
     };
   } catch (err) {
