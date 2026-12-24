@@ -158,7 +158,7 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
     ubicacionGnp(c.cp, c.gnpColonia),
     ubicacionGnp(request.vehiculo.cp),
   ]);
-  const { numero, paquete, clave, aplicado } = cotizado;
+  const { numero, paquete, clave } = cotizado;
   const primaTotal = concepto(paquete, /^TOTAL_PAGAR$/);
   const esperada = cot.primaTotal;
   if (esperada != null && Math.abs(primaTotal - esperada) > 1)
@@ -176,7 +176,6 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
   const mismoConductor =
     cond.fechaNacimiento === c.fechaNacimiento && normalizarNombre(cond.nombre) === normalizarNombre(nombreCompleto);
   const comision = COMISION[clave.tipo];
-  const cesion = Math.round((aplicado / comision) * 10000) / 100;
 
   const datosFiscales = domicilio.colonia && domicilio.municipio
     ? `<DATOS_FISCALES><RFC>${x(c.rfc.toUpperCase())}</RFC><NOMBRE_RAZON_SOCIAL>${x(nombreCompleto.toUpperCase())}</NOMBRE_RAZON_SOCIAL>` +
@@ -194,12 +193,11 @@ export async function emitirCotizacionGnp(cot: CotizacionGuardada, inicioVigenci
     `<FCH_INICIO_VIGENCIA>${fecha(inicio)}</FCH_INICIO_VIGENCIA><FCH_FIN_VIGENCIA>${fecha(fin)}</FCH_FIN_VIGENCIA>` +
     `<FCH_EFECTO_MOVIMIENTO>${fecha(inicio)}</FCH_EFECTO_MOVIMIENTO><FCH_FIN_EFECTO_MOVIMIENTO>${fecha(fin)}</FCH_FIN_EFECTO_MOVIMIENTO>` +
     `<VIA_PAGO>IN</VIA_PAGO><VIA_PAGO_SUCESIVOS>IN</VIA_PAGO_SUCESIVOS><PERIODICIDAD>${PERIODICIDAD[request.formaPago]}</PERIODICIDAD>` +
-    `<CVE_MONEDA>MXN</CVE_MONEDA><BAN_RENOVACION_AUTOMATICA>0</BAN_RENOVACION_AUTOMATICA><BAN_URL_IMPRESION>1</BAN_URL_IMPRESION>` +
-    `<CVE_FORMA_AJUSTE_IRREGULAR>PR</CVE_FORMA_AJUSTE_IRREGULAR><BAN_CONTRA_IGUAL_CONDUCTOR>0</BAN_CONTRA_IGUAL_CONDUCTOR>` +
-    `<BAN_CONTRA_IGUAL_BENEFICIARIO>0</BAN_CONTRA_IGUAL_BENEFICIARIO><BAN_AFECTA_BONO>0</BAN_AFECTA_BONO><OPERACION>E</OPERACION>` +
-    `<ELEMENTOS>${elemento("INTERMEDIARIO", cfg.intermediario)}${elemento("PORCENTAJE_COMISION", comision)}` +
-    `${elemento("PORCENTAJE_CESION_COMISION", cesion)}</ELEMENTOS></SOLICITUD>` +
-    `<AGENTES><AGENTE><COD_INTERMEDIARIO>${x(cfg.intermediario)}</COD_INTERMEDIARIO><ID_PARTICIPANTE>${x(cfg.usuario)}</ID_PARTICIPANTE>` +
+    `<CVE_MONEDA>MXN</CVE_MONEDA><BAN_RENOVACION_AUTOMATICA>0</BAN_RENOVACION_AUTOMATICA><BAN_URL_IMPRESION>0</BAN_URL_IMPRESION>` +
+    `<CVE_FORMA_AJUSTE_IRREGULAR>PR</CVE_FORMA_AJUSTE_IRREGULAR><BAN_CONTRA_IGUAL_CONDUCTOR>${mismoConductor ? 1 : 0}</BAN_CONTRA_IGUAL_CONDUCTOR>` +
+    `<BAN_CONTRA_IGUAL_BENEFICIARIO>1</BAN_CONTRA_IGUAL_BENEFICIARIO><BAN_AFECTA_BONO>0</BAN_AFECTA_BONO><OPERACION>E</OPERACION>` +
+    `<ELEMENTOS>${elemento("INTERMEDIARIO", cfg.intermediario)}</ELEMENTOS></SOLICITUD>` +
+    `<AGENTES><AGENTE><COD_INTERMEDIARIO>${x(cfg.intermediario)}</COD_INTERMEDIARIO><ID_PARTICIPANTE>${x(cfg.idParticipanteAgente)}</ID_PARTICIPANTE>` +
     `<CVE_CLASE_INTERMEDIARIO_INFO>A</CVE_CLASE_INTERMEDIARIO_INFO><BAN_INTERMEDIARIO_PRINCIPAL>1</BAN_INTERMEDIARIO_PRINCIPAL>` +
     `<FOLIO>${x(cfg.folioAgente)}</FOLIO><CVE_OFICINA_DIRECCION_AGENCIA>${x(cfg.oficinaAgencia)}</CVE_OFICINA_DIRECCION_AGENCIA>` +
     `<ID_TIPO_BASE_COMISION>PS</ID_TIPO_BASE_COMISION><PCT_COMISION_PRIMA>${comision}</PCT_COMISION_PRIMA>` +
