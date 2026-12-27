@@ -617,8 +617,14 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                 <option value="">Elige para llenar sus datos…</option>
                 {registrados.map((c, i) => (
                   <option key={i} value={i}>
-                    {c.nombre}
-                    {c.rfc ? ` — ${c.rfc.toUpperCase()}` : c.email ? ` — ${c.email}` : ""}
+                    {[
+                      c.nombre,
+                      c.rfc
+                        ? c.rfc.toUpperCase()
+                        : [c.email, c.cp && `CP ${c.cp}`, c.fechaNacimiento].filter(Boolean).join(" · "),
+                    ]
+                      .filter(Boolean)
+                      .join(" — ")}
                   </option>
                 ))}
               </select>
