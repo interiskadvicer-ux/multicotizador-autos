@@ -618,7 +618,7 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
                 {registrados.map((c, i) => (
                   <option key={i} value={i}>
                     {c.nombre}
-                    {c.rfc ? ` — ${c.rfc.toUpperCase()}` : ""}
+                    {c.rfc ? ` — ${c.rfc.toUpperCase()}` : c.email ? ` — ${c.email}` : ""}
                   </option>
                 ))}
               </select>

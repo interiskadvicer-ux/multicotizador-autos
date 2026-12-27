@@ -179,7 +179,11 @@ export function listarContratantes(usuarioId?: number): Contratante[] {
     const c = parse<Contratante>(row.contratante_json);
     const nombre = c?.nombre?.trim();
     if (!c || !nombre) continue;
-    const llave = c.rfc?.trim().toUpperCase() || nombre.toUpperCase().replace(/\s+/g, " ");
+    const llave =
+      c.rfc?.trim().toUpperCase() ||
+      [nombre.replace(/\s+/g, " "), c.fechaNacimiento, c.email?.trim(), c.cp]
+        .map((v) => (v ?? "").toUpperCase())
+        .join("|");
     if (vistos.has(llave)) continue;
     vistos.add(llave);
     lista.push(c);
