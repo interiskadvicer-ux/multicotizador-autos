@@ -122,6 +122,15 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
   const [seleccion, setSeleccion] = useState<SeleccionCotizacion | null>(null);
   const [contratante, setContratante] = useState<Contratante>(CONTRATANTE_VACIO);
   const [ubicacion, setUbicacion] = useState<UbicacionCp | null>(null);
+  const [registrados, setRegistrados] = useState<Contratante[] | null>(null);
+
+  useEffect(() => {
+    if (paso !== 2 || registrados) return;
+    fetch("/api/contratantes")
+      .then((r) => (r.ok ? (r.json() as Promise<{ contratantes: Contratante[] }>) : { contratantes: [] }))
+      .then((d) => setRegistrados(d.contratantes))
+      .catch(() => setRegistrados([]));
+  }, [paso, registrados]);
 
   // Con el CP se llenan estado y municipio y se ofrecen sus colonias.
   useEffect(() => {
@@ -594,6 +603,27 @@ export default function CotizadorWizard({ puedeDescontar, esAdmin = false, cotiz
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-700">Contratante</h2>
           <NotaObligatorios />
+          {!bloqueada && !!registrados?.length && (
+            <div className="max-w-xl">
+              <label className={labelCls}>Contratante registrado</label>
+              <select
+                className={inputCls}
+                value=""
+                onChange={(e) => {
+                  const elegido = registrados[Number(e.target.value)];
+                  if (elegido) setContratante({ ...CONTRATANTE_VACIO, ...elegido });
+                }}
+              >
+                <option value="">Elige para llenar sus datos…</option>
+                {registrados.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.nombre}
+                    {c.rfc ? ` — ${c.rfc.toUpperCase()}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className={labelCls}>Tipo de persona</label>

@@ -164,6 +164,29 @@ export function listarCotizaciones(usuarioId?: number): ResumenCotizacion[] {
   return rows.map(mapResumen);
 }
 
+// Contratantes ya capturados, sin repetir (por RFC o nombre), con los datos de
+// su cotización más reciente. `usuarioId` limita a los de ese usuario.
+export function listarContratantes(usuarioId?: number): Contratante[] {
+  const sql = `SELECT contratante_json FROM quotes WHERE contratante_json IS NOT NULL${
+    usuarioId ? " AND usuario_id = ?" : ""
+  } ORDER BY updated_at DESC`;
+  const rows = (usuarioId ? db.prepare(sql).all(usuarioId) : db.prepare(sql).all()) as {
+    contratante_json: string;
+  }[];
+  const vistos = new Set<string>();
+  const lista: Contratante[] = [];
+  for (const row of rows) {
+    const c = parse<Contratante>(row.contratante_json);
+    const nombre = c?.nombre?.trim();
+    if (!c || !nombre) continue;
+    const llave = c.rfc?.trim().toUpperCase() || nombre.toUpperCase().replace(/\s+/g, " ");
+    if (vistos.has(llave)) continue;
+    vistos.add(llave);
+    lista.push(c);
+  }
+  return lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
 export function obtenerCotizacion(id: number): CotizacionGuardada | null {
   const row = db.prepare(`${SELECT_BASE} WHERE q.id = ?`).get(id) as QuoteRow | undefined;
   if (!row) return null;
